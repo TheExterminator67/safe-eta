@@ -1,0 +1,22 @@
+[
+  {"name": "Corniche, Abu Dhabi",            "lat": 24.4756, "lon": 54.3320},
+  {"name": "Marina Mall",                    "lat": 24.4760, "lon": 54.3226},
+  {"name": "Al Bateen",                      "lat": 24.4540, "lon": 54.3350},
+  {"name": "Khalidiyah Mall",                "lat": 24.4690, "lon": 54.3540},
+  {"name": "Al Wahda Mall",                  "lat": 24.4690, "lon": 54.3727},
+  {"name": "Al Maryah Island (The Galleria)","lat": 24.5017, "lon": 54.3883},
+  {"name": "Al Reem Island",                 "lat": 24.4995, "lon": 54.4050},
+  {"name": "Saadiyat Island (Louvre Abu Dhabi)", "lat": 24.5336, "lon": 54.3985},
+  {"name": "NYU Abu Dhabi",                  "lat": 24.5232, "lon": 54.4350},
+  {"name": "Zayed Sports City",              "lat": 24.4170, "lon": 54.4530},
+  {"name": "Sheikh Zayed Grand Mosque",      "lat": 24.4128, "lon": 54.4749},
+  {"name": "Mussafah",                       "lat": 24.3500, "lon": 54.4900},
+  {"name": "Mohamed bin Zayed City",         "lat": 24.3600, "lon": 54.5400},
+  {"name": "Khalifa City",                   "lat": 24.4180, "lon": 54.5700},
+  {"name": "Al Raha Mall",                   "lat": 24.4528, "lon": 54.5917},
+  {"name": "Yas Mall",                       "lat": 24.4885, "lon": 54.6075},
+  {"name": "Yas Marina Circuit",             "lat": 24.4672, "lon": 54.6031},
+  {"name": "Masdar City",                    "lat": 24.4297, "lon": 54.6159},
+  {"name": "MBZUAI, Masdar City",            "lat": 24.4331, "lon": 54.6143},
+  {"name": "Abu Dhabi International Airport","lat": 24.4330, "lon": 54.6511}
+]
