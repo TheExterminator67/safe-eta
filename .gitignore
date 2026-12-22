@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+data/survey.csv
+data/*_cache.json
+data/heat2025.json
+data/restricted.json
