@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe ETA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%230b7a75%27/%3E%3C/svg%3E">
+<meta name="claude:search" content="Safe ETA is a delivery dispatch assistant for Abu Dhabi riders. Pick a pickup, drop-off and time, then compare a speed-first delivery promise with a heat-aware, lower-risk one on a map. It has dispatch, evidence and method tabs, a rider prompt in four languages, and a test bench. Also known as a rider safety ETA calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+/* Dispatch console. Tokens first; everything else in style.css. */
+:root{--bg:#edf1f2;--surface:#fff;--ink:#0e1e2a;--muted:#566673;--line:#d3dce0;--safe:#0b7a75;--safe-bg:#e1f2f0;--warn:#c2410c;--warn-bg:#fbe9e0;--sea:#dbe9f1;--amber:#d99a00;--red:#b42318;--green:#2a8a4a;color-scheme:light;
+--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--disp:"Fraunces",Georgia,serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a141b;--surface:#122029;--ink:#e6eef2;--muted:#93a5b1;--line:#263a49;--safe:#3cc6be;--safe-bg:#12373a;--warn:#ff8a5b;--warn-bg:#3a2218;--sea:#16303f;--amber:#f2b632;--red:#ff7b6e;--green:#58c27d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a141b;--surface:#122029;--ink:#e6eef2;--muted:#93a5b1;--line:#263a49;--safe:#3cc6be;--safe-bg:#12373a;--warn:#ff8a5b;--warn-bg:#3a2218;--sea:#16303f;--amber:#f2b632;--red:#ff7b6e;--green:#58c27d;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="sim">
+<header class="bar">
+  <a class="brand" href="#dispatch" aria-label="Safe ETA home">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--safe)"/><path d="M16 6.5 24.5 9.6v6.3c0 5-3.5 8.6-8.5 10.1-5-1.500-8.500-5.100-8.500-10.100V9.600z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M16 11.500v5l3.200 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Safe ETA</span><em>v0.1</em>
+  </a>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-dispatch" data-tab="dispatch" aria-selected="true">Riders</button>
+    <button role="tab" id="t-walk" data-tab="walk" aria-selected="false">Walkers</button>
+    <button role="tab" id="t-evidence" data-tab="evidence" aria-selected="false">Evidence</button>
+    <button role="tab" id="t-method" data-tab="method" aria-selected="false">Method</button>
+  </nav>
+  <div class="bar-right">
+    <span class="mode" id="mode-chip" title="Where the data comes from"><i></i><b id="mode-text">Simulation</b></span>
+    <button type="button" class="icon" id="btn-theme" aria-label="Switch light and dark theme" title="Switch theme">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden></div>
+
+<!-- ============ DISPATCH ============ -->
+<section class="view" id="v-dispatch" aria-labelledby="t-dispatch">
+  <div class="hero">
+    <p class="eyebrow">Abu Dhabi delivery riders</p>
+    <h1>The customer sees a time.<br>The rider carries the risk.</h1>
+    <p class="lede">Safe ETA turns a delivery promise into one that accounts for heat, road exposure, fatigue and deadline pressure, and shows both sides the reasoning.</p>
+  </div>
+
+  <div class="grid">
+    <aside class="panel controls" aria-label="Order settings">
+      <h2>Order</h2>
+      <div class="presets" role="group" aria-label="Example scenarios">
+        <button type="button" class="chip" data-preset="0"><b>July midday</b><span>Yas Island to Corniche, 1 pm</span></button>
+        <button type="button" class="chip" data-preset="1"><b>December evening</b><span>Al Reem to Khalifa City, 8 pm</span></button>
+        <button type="button" class="chip" data-preset="2"><b>Old routing, long shift</b><span>Saadiyat to Mussafah, 5 pm, 9 h</span></button>
+      </div>
+
+      <div class="only-sim">
+        <div class="field"><label for="sel-from">Pickup</label><select id="sel-from"></select></div>
+        <div class="field"><label for="sel-to">Drop-off</label><select id="sel-to"></select></div>
+        <p class="hint">You can also click two places on the map.</p>
+      </div>
+      <div class="only-live">
+        <div class="field search"><label for="in-from">Pickup</label><input id="in-from" type="search" autocomplete="off" placeholder="Search a place in Abu Dhabi" role="combobox" aria-expanded="false" aria-controls="ls-from"><ul id="ls-from" class="sugg" role="listbox" hidden></ul></div>
+        <div class="field search"><label for="in-to">Drop-off</label><input id="in-to" type="search" autocomplete="off" placeholder="Search a place in Abu Dhabi" role="combobox" aria-expanded="false" aria-controls="ls-to"><ul id="ls-to" class="sugg" role="listbox" hidden></ul></div>
+        <p class="hint">Search, click the map, or drag the P and D pins.</p>
+      </div>
+
+      <h2 class="sub">Conditions</h2>
+      <div class="only-live field">
+        <span class="lab">Weather</span>
+        <div class="seg" role="group" aria-label="Weather source"><button type="button" id="wx-live" aria-pressed="true">Live today</button><button type="button" id="wx-month" aria-pressed="false">Typical month</button></div>
+      </div>
+      <div class="field" id="f-month"><label for="sel-month">Month</label><select id="sel-month"></select></div>
+      <div class="field"><label for="rng-hour">Time of day <output id="out-hour" for="rng-hour"></output></label><input id="rng-hour" type="range" min="7" max="23" step="1" value="13"></div>
+      <div class="field"><label for="rng-hours">Hours already worked <output id="out-hours" for="rng-hours"></output></label><input id="rng-hours" type="range" min="0" max="12" step="1" value="6"></div>
+
+      <h2 class="sub">Platform settings</h2>
+      <div class="field"><label for="rng-pressure">Deadline pressure <output id="out-pressure" for="rng-pressure"></output></label><input id="rng-pressure" type="range" min="70" max="120" step="1" value="88"><span class="note">Promised time as a share of the fastest possible time. Lower is tighter.</span></div>
+      <div class="field"><label for="rng-weight">Safety weight <output id="out-weight" for="rng-weight"></output></label><input id="rng-weight" type="range" min="0" max="100" step="5" value="60"><span class="note">How many minutes Safe ETA will trade for lower road exposure.</span></div>
+      <div class="field check"><input id="chk-ban" type="checkbox"><label for="chk-ban">Old routing that ignores the 120 km/h bike restriction</label></div>
+    </aside>
+
+    <div class="stage" aria-live="polite">
+      <div class="panel envbar" id="envbar"></div>
+
+      <div class="panel mapcard">
+        <div id="map" class="only-sim-block"><svg id="svgmap" viewBox="0 0 900 470" role="img" aria-label="Schematic map of Abu Dhabi with the two routes"></svg></div>
+        <div id="livemap" class="only-live-block" role="application" aria-label="Map of Abu Dhabi with the two routes"></div>
+        <div class="busy" id="busy" hidden><span></span>Finding routes and weather</div>
+        <button type="button" class="chip replay" id="btn-replay">Replay trip</button>
+        <ul class="legend">
+          <li><i class="sw hw"></i>120 km/h road, barred to delivery bikes</li>
+          <li><i class="sw rf"></i>Speed-first route</li>
+          <li><i class="sw rs"></i>Safe ETA route</li>
+          <li class="only-sim"><i class="sw ar"></i>80 km/h arterial</li>
+          <li class="only-sim"><i class="sw lo"></i>60 km/h local</li>
+        </ul>
+      </div>
+
+      <div class="cards">
+        <article class="card fast" id="card-fast"></article>
+        <article class="card safe" id="card-safe"></article>
+      </div>
+
+      <div class="panel delta" id="delta"></div>
+
+      <div class="panel why"><h2>Why the numbers differ</h2><ul id="reasons"></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WALKERS ============ -->
+<section class="view" id="v-walk" aria-labelledby="t-walk" hidden>
+  <div class="hero">
+    <p class="eyebrow">Older people, people with reduced mobility, children, anyone on foot</p>
+    <h1>The shortest walk is not<br>the safest one in the sun.</h1>
+    <p class="lede">The same engine, for people walking. It follows the sun, the shadows of buildings, trees and covered walkways, and picks a slightly longer route that fits the person walking.</p>
+  </div>
+  <div class="grid">
+    <aside class="panel controls" aria-label="Walk settings">
+      <h2>Who is walking</h2>
+      <div class="presets" role="group" aria-label="Example people">
+        <button type="button" class="chip" data-wpreset="0"><b>Fatima, older adult</b><span>July, 2 pm, heat-sensitive</span></button>
+        <button type="button" class="chip" data-wpreset="1"><b>Fatima, same walk in winter</b><span>December, 2 pm</span></button>
+        <button type="button" class="chip" data-wpreset="2"><b>Reduced mobility</b><span>October, 4 pm, avoids steps</span></button>
+        <button type="button" class="chip" data-wpreset="3"><b>Child walking home</b><span>May, 1 pm</span></button>
+      </div>
+      <div class="field"><label for="w-age">Person</label><select id="w-age"><option value="adult">Adult</option><option value="older">Older adult</option><option value="mobility">Reduced mobility</option><option value="child">Child</option></select></div>
+      <div class="field"><label for="w-sens">Sensitivity to heat</label><select id="w-sens"><option value="0">Typical</option><option value="1">Sensitive</option><option value="2">Very sensitive</option></select></div>
+
+      <h2 class="sub">Trip</h2>
+      <div class="only-sim">
+        <div class="field"><label for="w-from">From</label><select id="w-from"></select></div>
+        <div class="field"><label for="w-to">To</label><select id="w-to"></select></div>
+        <p class="hint">You can also click two crossings on the map. This district is invented; the sun is real.</p>
+      </div>
+      <div class="only-live">
+        <div class="field search"><label for="wi-from">From</label><input id="wi-from" type="search" autocomplete="off" placeholder="Search a place" role="combobox" aria-expanded="false" aria-controls="wl-from"><ul id="wl-from" class="sugg" role="listbox" hidden></ul></div>
+        <div class="field search"><label for="wi-to">To</label><input id="wi-to" type="search" autocomplete="off" placeholder="Search a place" role="combobox" aria-expanded="false" aria-controls="wl-to"><ul id="wl-to" class="sugg" role="listbox" hidden></ul></div>
+        <p class="hint">Walks under 4 km. Search, click the map, or drag the pins.</p>
+      </div>
+
+      <h2 class="sub">Conditions</h2>
+      <div class="only-live field"><span class="lab">Weather</span><div class="seg" role="group" aria-label="Weather source"><button type="button" id="ww-live" aria-pressed="false">Live today</button><button type="button" id="ww-month" aria-pressed="true">Typical month</button></div></div>
+      <div class="field" id="wf-month"><label for="w-month">Month</label><select id="w-month"></select></div>
+      <div class="field"><label for="w-hour">Time of day <output id="w-hour-out" for="w-hour"></output></label><input id="w-hour" type="range" min="6" max="19" step="1" value="14"></div>
+      <div class="field"><label for="w-accept">Extra walking time accepted <output id="w-accept-out" for="w-accept"></output></label><input id="w-accept" type="range" min="0" max="20" step="1" value="6"><span class="note">The route will not be longer than this to find more shade.</span></div>
+    </aside>
+
+    <div class="stage" aria-live="polite">
+      <div class="panel envbar" id="w-env"></div>
+      <div class="panel mapcard">
+        <div class="maptools" role="toolbar" aria-label="Map layers and view">
+          <span class="mt-lab">Show</span>
+          <button type="button" class="tog" data-wlayer="shadow" aria-pressed="true">Shadows</button>
+          <button type="button" class="tog" data-wlayer="rest" aria-pressed="true">Rest places</button>
+          <button type="button" class="tog only-sim" data-wlayer="cover" aria-pressed="true">Covered walkways</button>
+          <button type="button" class="tog only-sim" data-wlayer="trees" aria-pressed="true">Trees</button>
+          <button type="button" class="tog only-sim" data-wlayer="steps" aria-pressed="true">Steps</button>
+          <span class="mt-gap"></span>
+          <div class="seg" role="group" aria-label="Map view"><button type="button" data-wview="one" aria-pressed="true">This person</button><button type="button" data-wview="all" aria-pressed="false">Everyone</button></div>
+        </div>
+        <input type="hidden" id="w-prev" value="0">
+        <div class="zoomc" role="group" aria-label="Map zoom"><button type="button" class="only-sim" id="w-zin" aria-label="Zoom in">+</button><button type="button" class="only-sim" id="w-zout" aria-label="Zoom out">&minus;</button><button type="button" id="w-zfit" aria-label="Fit the route">Fit</button></div>
+        <div id="wmap" class="only-sim-block"><svg id="wsvg" viewBox="0 0 800 500" role="img" aria-label="Map of a district with buildings, their shadows and walking routes. Drag to move, scroll to zoom, click a route to select it."></svg></div>
+        <div id="wlivemap" class="only-live-block" role="application" aria-label="Map with two walking routes"></div>
+        <div class="busy" id="w-busy" hidden><span></span>Finding routes and mapping shade</div>
+        <ul class="legend">
+          <li><i class="sw wsh"></i>Shaded stretch (shade-first route)</li>
+          <li><i class="sw wsu"></i>Stretch in direct sun</li>
+          <li><i class="sw wsr"></i>Shortest route</li>
+          <li><i class="sw wsd"></i>Shadows now</li>
+          <li><b class="mk">B</b> bench or shelter &nbsp;<b class="mk">C</b> cool place indoors &nbsp;<b class="mk">S</b> stepped crossing (simulation)</li>
+          <li><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#2563eb"></span>Direction step you picked, or the walk preview</li>
+        </ul>
+      </div>
+      <div class="panel explore" id="w-explore"></div>
+      <div class="cards">
+        <article class="card fast" id="w-card-short"></article>
+        <article class="card safe" id="w-card-safe"></article>
+      </div>
+      <div class="panel delta" id="w-delta"></div>
+      <div class="panel why"><h2>Why this route</h2><ul id="w-reasons"></ul><p class="note" id="w-quality" style="margin-top:10px"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EVIDENCE ============ -->
+<section class="view" id="v-evidence" aria-labelledby="t-evidence" hidden>
+  <div class="hero slim">
+    <p class="eyebrow">Evidence</p>
+    <h1>Is the problem already here?</h1>
+    <p class="lede">Three pieces of evidence the team produced itself: a year of Abu Dhabi weather, a test of the model, and a customer survey.</p>
+  </div>
+  <div class="evgrid">
+    <article class="panel ev" id="ev-heat">
+      <header><h2>Heat during delivery hours, 2025</h2><span class="tagc" id="heat-src">Dataset</span></header>
+      <div id="heat-body"></div>
+    </article>
+
+    <article class="panel ev" id="ev-bench">
+      <header><h2>Test bench</h2><span class="tagc">Simulated network</span></header>
+      <p class="note">Runs every pickup and drop-off pair across six months, five hours of the day and two shift lengths, with the deadline pressure and safety weight set on the Dispatch tab.</p>
+      <button type="button" class="btn" id="btn-bench">Run test bench</button>
+      <div id="bench-body"></div>
+    </article>
+
+    <article class="panel ev" id="ev-walk">
+      <header><h2>Walking test bench</h2><span class="tagc">Invented district, real sun</span></header>
+      <p class="note">Runs random trips across six months, three times of day, an adult and a heat-sensitive older adult, using the extra time set on the Walkers tab.</p>
+      <button type="button" class="btn" id="btn-wbench">Run walking test bench</button>
+      <div id="wbench-body"></div>
+    </article>
+
+    <article class="panel ev" id="ev-interview">
+      <header><h2>Interview notes</h2><span class="tagc">Own evidence</span></header>
+      <p class="note">Talk to one older person or someone who walks outside in Abu Dhabi, for example a relative. Ask permission, do not write their name, and write what they actually said.</p>
+      <ol class="plain" style="margin:12px 0">
+        <li>When do you walk outside in summer, and how far?</li>
+        <li>Which streets or routes do you avoid, and why?</li>
+        <li>Has the heat ever made you turn back or feel unwell?</li>
+        <li>What helps most: shade, benches, cool indoor stops, a cooler time of day?</li>
+        <li>Would you follow an app's route if it took 5 more minutes? 10?</li>
+        <li>What do apps ignore that matters to you (steps, kerbs, crossings)?</li>
+      </ol>
+      <div class="field"><label for="iv-notes">Notes and quotes</label><textarea id="iv-notes" rows="6" placeholder="Write real answers only."></textarea></div>
+      <div class="row"><button type="button" class="btn ghost" id="btn-ivcopy">Copy notes</button><span class="note" id="iv-msg"></span></div>
+    </article>
+
+    <article class="panel ev wide" id="ev-survey">
+      <header><h2>Customer survey</h2><span class="tagc" id="survey-n">0 answers</span></header>
+      <div class="survey">
+        <form id="survey-form" novalidate>
+          <fieldset><legend>How often do you order delivery?</legend>
+            <label><input type="radio" name="frequency" value="rarely"> Rarely</label>
+            <label><input type="radio" name="frequency" value="weekly"> Weekly</label>
+            <label><input type="radio" name="frequency" value="several"> Several times a week</label>
+            <label><input type="radio" name="frequency" value="daily"> Daily</label>
+          </fieldset>
+          <fieldset><legend>Do you think about the rider's safety or the heat when you order?</legend>
+            <label><input type="radio" name="concern" value="never"> Never</label>
+            <label><input type="radio" name="concern" value="sometimes"> Sometimes</label>
+            <label><input type="radio" name="concern" value="often"> Often</label>
+          </fieldset>
+          <fieldset><legend>How much longer would you wait for a safer delivery?</legend>
+            <label><input type="radio" name="wait" value="0"> No extra</label>
+            <label><input type="radio" name="wait" value="5"> 5 minutes</label>
+            <label><input type="radio" name="wait" value="10"> 10 minutes</label>
+            <label><input type="radio" name="wait" value="15"> 15 minutes</label>
+          </fieldset>
+          <div class="row"><button type="submit" class="btn">Add answer</button><span class="note" id="survey-msg"></span></div>
+        </form>
+        <div id="survey-out"></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<section class="view" id="v-method" aria-labelledby="t-method" hidden>
+  <div class="hero slim">
+    <p class="eyebrow">Method</p>
+    <h1>How Safe ETA decides</h1>
+    <p class="lede">A transparent model, on purpose. Every number on the Dispatch tab can be traced to an input and a rule.</p>
+  </div>
+  <div class="mgrid">
+    <article class="panel">
+      <h2>The pipeline</h2>
+      <ol class="flow">
+        <li><b>Read the order</b><span>Pickup, drop-off, time, hours worked, the platform's deadline.</span></li>
+        <li><b>Get conditions</b><span>Temperature and humidity become a heat index (US National Weather Service formula).</span></li>
+        <li><b>Find routes</b><span>Several candidate routes, with the 120 km/h roads that delivery bikes are barred from marked.</span></li>
+        <li><b>Score risk</b><span>Heat, fatigue, road exposure and deadline pressure, each with a visible weight.</span></li>
+        <li><b>Choose and explain</b><span>Pick the route that trades minutes for lower exposure, set an honest time, and say why.</span></li>
+        <li><b>For walkers</b><span>Add the sun's position, the shadows of buildings, trees and covered walkways, the person's age and heat sensitivity, and places to rest.</span></li>
+      </ol>
+    </article>
+    <article class="panel">
+      <h2>Risk score weights</h2>
+      <div id="weights"></div>
+      <p class="note">These weights are placeholders. They are set to be tuned with rider input and accident records, which the team does not have yet.</p>
+    </article>
+    <article class="panel">
+      <h2>Data sources</h2>
+      <table class="tbl" id="sources"></table>
+    </article>
+    <article class="panel">
+      <h2>What we rejected</h2>
+      <ul class="plain">
+        <li><b>Separate apps for riders and walkers.</b> The cause is the same: navigation optimises time and ignores the body. One engine serves both.</li>
+        <li><b>A ban alone.</b> It treats one symptom and leaves the deadline unchanged.</li>
+        <li><b>A rider-only warning app.</b> Riders do not set the deadline, so a warning asks them to refuse work.</li>
+        <li><b>A fully automatic dispatcher.</b> It would repeat the original problem of decisions nobody can see.</li>
+        <li><b>A trained model today.</b> There is no public accident-level data. A transparent score can be audited now and replaced later.</li>
+      </ul>
+    </article>
+    <article class="panel wide">
+      <h2>Questions to expect</h2>
+      <details><summary>Where is your real data?</summary><p>There is none public. The risk model is transparent and its weights are placeholders. The evidence tab shows what the team did measure: a year of heat, a model test and a customer survey.</p></details>
+      <details><summary>Why would a platform adopt this?</summary><p>Fewer accidents, fewer fines and fewer lost riders. The survey shows how much extra wait customers say they accept.</p></details>
+      <details><summary>Isn't this just a maps app?</summary><p>Maps find the fastest route. Safe ETA decides what time to promise and which route to take, and it trades customer wait against rider risk in the open.</p></details>
+      <details><summary>What does it not do yet?</summary><p>It has not been checked with riders, it has no platform data, it estimates risk with placeholder weights, and the rider prompts in Arabic, Urdu and Hindi need a native speaker to review them.</p></details>
+    </article>
+  </div>
+</section>
+
+<footer class="foot">
+  <p><b>What this version cannot do yet.</b> It has no real platform data, so the risk weights are placeholders. It advises: a person on the platform side must accept the longer time for it to matter. Map data © OpenStreetMap contributors. Weather by Open-Meteo.</p>
+</footer>
+
+<script src="logic.js"></script>
+<script src="walk.js"></script>
+<script src="app.js"></script>
+<script src="walkui.js"></script>
+</body>
+</html>
