@@ -71,11 +71,12 @@
     });
   }
   function overpass(q) {
-    function go(k) {
-      return fetchJSON(OVP[k % OVP.length], { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) }, 40000)
-        .catch(function (e) { if (k + 1 >= OVP.length * 2) { throw e; } return go(k + 1); });
+    function one(url) {
+      return fetchJSON(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) }, 30000)
+        .then(function (j) { if (!j || !j.elements) { throw new Error('unexpected reply'); } return j; });
     }
-    return go(0);
+    function first(ps) { return new Promise(function (res, rej) { var n = ps.length, msg = ''; ps.forEach(function (p) { p.then(res, function (e) { msg = msg || e.message; n--; if (n === 0) { rej(new Error(msg)); } }); }); }); }
+    return first(OVP.map(one)).catch(function () { return sleep(2500).then(function () { return first(OVP.map(one)); }); });
   }
   function num(v) { var m = /^\s*([0-9]+(?:\.[0-9]+)?)/.exec(v || ''); return m ? parseFloat(m[1]) : null; }
   function features(bb) {
@@ -269,10 +270,11 @@
   function renderResults() {
     var R = st.res, c = R.cmp, i = st.sel, r = R.routes[i], pk = R.pk, inf = pk.info[i], p = r.prof, s = inf.strain, h = '';
     var short = pk.info[pk.shortIdx], safe = pk.info[pk.safeIdx];
-    var title = c.same ? 'The shortest walk is also the best one' : 'Take the shade-first route';
-    var sub = c.same ? 'No other route within ' + st.accept + ' extra minutes is easier on the body.' : (safe.time - short.time < 0.5 ? 'About the same time, but it cuts' : 'It adds ' + r1(safe.time - short.time) + ' min but cuts') + ' heat strain by ' + c.cut + '% and puts ' + r0(100 * (R.routes[pk.safeIdx].prof.shadeFrac - R.routes[pk.shortIdx].prof.shadeFrac)) + ' more points of the walk in shade.';
+    var deg = !R.demo && st.data && st.data.degraded;
+    var title = deg ? 'Routes found, shade unknown' : (c.same ? 'The shortest walk is also the best one' : 'Take the shade-first route');
+    var sub = deg ? 'The shade and rest-place service did not answer, so the routes cannot be ranked by shade. Try again in a moment.' : c.same ? 'No other route within ' + st.accept + ' extra minutes is easier on the body.' : (safe.time - short.time < 0.5 ? 'About the same time, but it cuts' : 'It adds ' + r1(safe.time - short.time) + ' min but cuts') + ' heat strain by ' + c.cut + '% and puts ' + r0(100 * (R.routes[pk.safeIdx].prof.shadeFrac - R.routes[pk.shortIdx].prof.shadeFrac)) + ' more points of the walk in shade.';
     h += '<section class="hero-res"><div class="k">' + esc(S.MONTH_NAMES[st.month] && st.wx === 'month' ? S.MONTH_NAMES[st.month] + ', ' + S.fmtTime(st.hour) : 'Today, ' + S.fmtTime(st.hour)) + ' &middot; ' + esc((PEOPLE.filter(function (q) { return q.key === st.age; })[0] || {}).name) + '</div><div class="big">' + title + '</div><p>' + esc(sub) + '</p>' +
-      '<div class="stats"><div class="stat"><small>Walking time</small><b>' + r0(inf.time) + ' min</b></div><div class="stat"><small>In shade</small><b>' + r0(100 * p.shadeFrac) + '%</b></div><div class="stat"><small>Heat strain</small><b>' + s.label + '</b></div></div></section>';
+      '<div class="stats"><div class="stat"><small>Walking time</small><b>' + r0(inf.time) + ' min</b></div><div class="stat"><small>In shade</small><b>' + (deg ? 'unknown' : r0(100 * p.shadeFrac) + '%') + '</b></div><div class="stat"><small>Heat strain</small><b>' + (deg ? 'unknown' : s.label) + '</b></div></div>' + (deg ? '<button type="button" class="btn retry" id="btn-retry">Try loading shade data again</button>' : '') + '</section>';
     var lang = st.lang, prompts = W.PROMPTS[c.level];
     h += '<section class="alert ' + c.level + '"><div ' + (lang === 'ar' || lang === 'ur' ? 'dir="rtl" lang="' + lang + '"' : 'lang="' + lang + '"') + '>' + esc(prompts[lang]) + '</div><div class="langs" role="group" aria-label="Language">' +
       [['en', 'English'], ['ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629'], ['ur', '\u0627\u0631\u062F\u0648'], ['hi', '\u0939\u093F\u0928\u094D\u0926\u0940']].map(function (l) { return '<button type="button" data-lang="' + l[0] + '" aria-pressed="' + (l[0] === lang) + '">' + l[1] + '</button>'; }).join('') + '</div></section>';
@@ -298,7 +300,7 @@
     h += '<section class="card why"><h2>Why this route</h2><ul>' + c.reasons.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="note" id="quality">' + qualityText(R) + '</p></section>';
     $('res-routes').innerHTML = routesHtml; $('res-details').innerHTML = h;
     var sb = $('sumbar'); sb.hidden = false;
-    sb.innerHTML = '<div class="s"><small>' + esc(rname(i)) + '</small><b>' + r0(inf.time) + '<em>min</em></b></div><div class="s"><small>In shade</small><b>' + r0(100 * p.shadeFrac) + '<em>%</em></b></div><div class="s"><small>Heat strain</small><b class="lvl ' + s.label + '">' + s.label + '</b></div><div class="s"><small>' + esc(wxLabel()) + '</small><b>' + r0(R.env.temp) + '<em>&deg;C, feels ' + r0(R.env.hi) + '&deg;</em></b></div>';
+    sb.innerHTML = '<div class="s"><small>' + esc(rname(i)) + '</small><b>' + r0(inf.time) + '<em>min</em></b></div><div class="s"><small>In shade</small><b>' + (deg ? '?' : r0(100 * p.shadeFrac) + '<em>%</em>') + '</b></div><div class="s"><small>Heat strain</small><b class="lvl ' + (deg ? '' : s.label) + '">' + (deg ? 'unknown' : s.label) + '</b></div><div class="s"><small>' + esc(wxLabel()) + '</small><b>' + r0(R.env.temp) + '<em>&deg;C, feels ' + r0(R.env.hi) + '&deg;</em></b></div>';
     bindResults();
   }
   function qualityText(R) {
@@ -308,6 +310,7 @@
   }
   function bindResults() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-route]'), function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.focus = null; renderResults(); drawMap(); }; });
+    if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
     Array.prototype.forEach.call(document.querySelectorAll('.nexttab'), function (b) { b.onclick = function () { showTab(b.getAttribute('data-tab')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#steps li'), function (li) { li.onclick = function () { focusLeg(+li.getAttribute('data-leg'), li); }; });
@@ -328,7 +331,7 @@
   function initMap() {
     map = L.map('map', { zoomControl: false, attributionControl: true }).setView([24.4756, 54.3320], 15);
     L.control.zoom({ position: window.innerWidth <= 860 ? 'topright' : 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
     canvasR = L.canvas({ padding: 0.4 });
     ['shadow', 'trees', 'alt', 'sel', 'focus', 'rest', 'pins'].forEach(function (k) { G[k] = L.layerGroup().addTo(map); });
     map.on('click', function (e) { onMapClick(e.latlng); });
@@ -464,8 +467,19 @@
     }
     syncControls(); st.ex = k; syncControls(); plan();
   }
+  function saveOffline() {
+    var trips = [['Marina Mall', 'Corniche, Abu Dhabi'], ['Khalidiyah Mall', 'Al Wahda Mall']], msg = $('offline-msg'), b = $('btn-offline'), ok = 0, k = 0;
+    b.disabled = true;
+    function next() {
+      if (k >= trips.length) { b.disabled = false; msg.textContent = ok + ' of ' + trips.length + ' walks saved in this browser.'; return; }
+      var f = findLandmark(trips[k][0]), t = findLandmark(trips[k][1]); msg.textContent = 'Saving walk ' + (k + 1) + ' of ' + trips.length + '...'; k++;
+      liveData(f, t).then(function (raw) { if (!raw.degraded) { var key = [f.lat, f.lon, t.lat, t.lon].map(function (x) { return x.toFixed(4); }).join(','); st.mem[key] = raw; cachePut(key, raw); ok++; } }).catch(function () { /* skip */ }).then(next);
+    }
+    next();
+  }
   function bindControls() {
     var mo = $('sel-month'); Object.keys(MONTH_IDX).forEach(function (m) { var o = document.createElement('option'); o.value = m; o.textContent = S.MONTH_NAMES[m]; mo.appendChild(o); });
+    $('btn-offline').onclick = saveOffline;
     $('examples').innerHTML = EXAMPLES.map(function (e, k) { return '<button type="button" class="ex-b" data-ex="' + k + '"><b>' + esc(e.t) + '</b><span>' + esc(e.s) + '</span></button>'; }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('[data-ex]'), function (b) { b.onclick = function () { startExample(+b.getAttribute('data-ex')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-age]'), function (b) { b.onclick = function () { st.age = b.getAttribute('data-age'); st.sel = null; recompute(); }; });

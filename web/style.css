@@ -229,3 +229,5 @@ textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10
 .nexttab{border:0;background:var(--teal);color:#fff;font-weight:700;border-radius:12px;padding:12px;width:100%}
 .nexttab:hover{background:var(--teal2)}
 @media (max-width:860px){.legend{display:none}.layers{max-width:calc(100% - 20px)}}
+.leaflet-tile-pane{filter:saturate(.7) contrast(.96) brightness(1.03)}
+.btn.retry{background:#fff;color:var(--teal);margin-top:14px}
