@@ -10,7 +10,7 @@ The whole app runs in the browser. It asks public services directly:
 
 | What | Source |
 |---|---|
-| Map | OpenStreetMap, CARTO tiles, Leaflet |
+| Map | OpenStreetMap tiles, Leaflet |
 | Walking routes | routing.openstreetmap.de (foot profile) |
 | Buildings, trees, benches, shelters | OpenStreetMap via the Overpass API |
 | Weather | Open-Meteo (or a typical monthly profile) |
