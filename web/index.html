@@ -8,11 +8,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%230b7a75%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#res-routes" id="skip">Skip to the route and directions</a>
+<div class="sr" id="announce" role="status" aria-live="polite"></div>
 
 <header class="top">
   <a class="brand" href="#plan" aria-label="Safe ETA, plan a walk">
@@ -25,6 +27,7 @@
     <a href="#about" data-page="about">How it works</a>
   </nav>
   <span class="chip-mode" id="mode-chip" title="Where the route and shade data come from"><i></i><b id="mode-text">Live map data</b></span>
+  <button type="button" class="a11y-btn" id="btn-a11y" aria-haspopup="dialog" aria-controls="dlg-a11y"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.500" r="2"/><path d="M4 8.500c2.600.9 5.300 1.300 8 1.300s5.400-.4 8-1.300M12 9.800V15m0 0-3 6m3-6 3 6"/></svg><span>Accessibility</span></button>
 </header>
 
 <!-- ======================= PLAN ======================= -->
@@ -52,18 +55,29 @@
       </div>
 
       <div id="tab-plan" class="tabpane">
-      <section class="card" aria-label="Who is walking">
-        <h2>Who is walking?</h2>
-        <div class="people" role="radiogroup" aria-label="Person">
-          <button type="button" role="radio" data-age="adult" aria-checked="false"><i style="--c:#2563eb"></i><b>Adult</b><span>1.4 m/s</span></button>
-          <button type="button" role="radio" data-age="older" aria-checked="true"><i style="--c:#0b7a75"></i><b>Older adult</b><span>1.0 m/s</span></button>
-          <button type="button" role="radio" data-age="mobility" aria-checked="false"><i style="--c:#7c3aed"></i><b>Reduced mobility</b><span>0.7 m/s</span></button>
-          <button type="button" role="radio" data-age="child" aria-checked="false"><i style="--c:#d97706"></i><b>Child</b><span>1.1 m/s</span></button>
+      <section class="card" aria-labelledby="h-who">
+        <h2 id="h-who">How do you get around?</h2>
+        <div class="people" role="radiogroup" aria-labelledby="h-who">
+          <button type="button" role="radio" data-age="adult" aria-checked="false"><i style="--c:#2563eb"></i><b>Walk easily</b><span>Adult pace</span></button>
+          <button type="button" role="radio" data-age="older" aria-checked="true"><i style="--c:#0b7a75"></i><b>Walk slowly</b><span>Older adult</span></button>
+          <button type="button" role="radio" data-age="walker" aria-checked="false"><i style="--c:#7c3aed"></i><b>Cane or walker</b><span>Avoid steps, rest often</span></button>
+          <button type="button" role="radio" data-age="wheelchair" aria-checked="false"><i style="--c:#be185d"></i><b>Wheelchair</b><span>Step-free only</span></button>
+          <button type="button" role="radio" data-age="child" aria-checked="false"><i style="--c:#d97706"></i><b>Child</b><span>With an adult</span></button>
         </div>
         <div class="row">
-          <span class="lab">Sensitive to heat</span>
-          <div class="seg" role="group" aria-label="Heat sensitivity"><button type="button" data-sens="0" aria-pressed="false">Typical</button><button type="button" data-sens="1" aria-pressed="true">Sensitive</button><button type="button" data-sens="2" aria-pressed="false">Very</button></div>
+          <span class="lab" id="lab-sens">Heat affects me</span>
+          <div class="seg" role="group" aria-labelledby="lab-sens"><button type="button" data-sens="0" aria-pressed="false">Normally</button><button type="button" data-sens="1" aria-pressed="true">More</button><button type="button" data-sens="2" aria-pressed="false">A lot</button></div>
         </div>
+        <h3 class="sub-h" id="h-needs">Anything else?</h3>
+        <div class="needs" role="group" aria-labelledby="h-needs">
+          <button type="button" class="need" data-need="vision1" aria-pressed="false">Low vision</button>
+          <button type="button" class="need" data-need="vision2" aria-pressed="false">Blind</button>
+          <button type="button" class="need" data-need="hearing" aria-pressed="false">Deaf or hard of hearing</button>
+          <button type="button" class="need" data-need="calm" aria-pressed="false">Simple, calm route</button>
+          <button type="button" class="need" data-need="restOften" aria-pressed="false">I need to rest often</button>
+        </div>
+        <p class="needsum" id="needsum"></p>
+        <button type="button" class="btn ghost doc-btn" id="btn-health" aria-haspopup="dialog" aria-controls="dlg-health"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>Fill this in from a health document</button>
       </section>
 
       <section class="card" aria-label="When">
@@ -92,14 +106,15 @@
     </aside>
 
     <section class="mapwrap" aria-label="Map">
-      <div id="map" role="application" aria-label="Map of the walk"></div>
+      <div id="map" role="region" aria-label="Map of the walk. The same route is written out in the Directions list." aria-roledescription="map"></div>
+      <a class="mt-logo" id="mt-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener" hidden><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler logo" width="90" height="22"></a>
       <div class="layers" role="toolbar" aria-label="Map layers">
         <button type="button" class="tog" data-layer="shadow" aria-pressed="true"><i style="--c:#1e3a5f"></i>Shadows</button>
         <button type="button" class="tog" data-layer="rest" aria-pressed="true"><i style="--c:#0b7a75"></i>Rest places</button>
         <button type="button" class="tog" data-layer="alt" aria-pressed="true"><i style="--c:#94a3b8"></i>Other routes</button>
         <button type="button" class="tog" data-layer="trees" aria-pressed="false"><i style="--c:#3f9b5a"></i>Trees</button>
       </div>
-      <div class="toast" id="toast" role="status" hidden></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
       <div class="busy" id="busy" hidden><span></span><b id="busy-text">Finding routes and shade</b></div>
       <div class="sumbar" id="sumbar" hidden></div>
       <div class="legend" aria-label="Legend"><span><i class="l sh"></i>Shaded</span><span><i class="l su"></i>In the sun</span><span><i class="l sr"></i>Shortest</span></div>
@@ -181,7 +196,7 @@
         <li><b>Place the sun</b><span>Sun height and direction for the date and time, from an astronomical formula (NOAA).</span></li>
         <li><b>Map the shade</b><span>Building shadows (from OpenStreetMap heights), trees, covered walkways. Where height is missing, 12 m is assumed.</span></li>
         <li><b>Read the weather</b><span>Temperature and humidity become a heat index (US National Weather Service formula). Open sun adds to it.</span></li>
-        <li><b>Fit the person</b><span>Pace, heat sensitivity, and for reduced mobility the gaps between places to rest.</span></li>
+        <li><b>Fit the person</b><span>How they get around, how heat affects them, how often they rest, and what they need from the screen: step-free routes, fewer turns, spoken or visual guidance.</span></li>
         <li><b>Choose and explain</b><span>The lowest heat strain within the extra minutes the person accepts, with the reasons in plain words.</span></li>
       </ol>
     </article>
@@ -198,16 +213,29 @@
         <tr><th>Weather</th><td>Open-Meteo forecast, or a typical monthly profile</td></tr>
         <tr><th>Sun position</th><td>NOAA solar algorithm, computed in the browser</td></tr>
         <tr><th>Place search</th><td>Nominatim and a short list of landmarks</td></tr>
-        <tr><th>Map tiles</th><td>OpenStreetMap contributors</td></tr>
+        <tr><th>Map tiles</th><td>MapTiler when a key is set, otherwise OpenStreetMap</td></tr>
+        <tr><th>Wheelchair routes</th><td>openrouteservice wheelchair profile, when a key is set</td></tr>
+        <tr><th>Health documents</th><td>Read on the device (PDF via pdf.js). Never uploaded</td></tr>
       </tbody></table>
     </article>
     <article class="card">
       <h2>What it does not do yet</h2>
       <ul class="plain">
-        <li><b>Step-free routes on the live map.</b> OpenStreetMap rarely records steps and kerbs, so live routes cannot promise step-free. The demo district can.</li>
-        <li><b>Blind, low-vision or deaf users.</b> No voice guidance or screen-reader testing yet. Reduced mobility is the first case because heat and distance hit it hardest.</li>
+        <li><b>Guaranteed step-free routes everywhere.</b> Wheelchair routes use openrouteservice, which relies on OpenStreetMap kerb and step data. Abu Dhabi has little of it, so routes can be wrong. The demo district can promise step-free.</li>
+        <li><b>Live turn-by-turn navigation.</b> Step-by-step mode reads the walk aloud, but it does not follow your GPS yet.</li>
+        <li><b>Real identity and records.</b> UAE Pass and People of Determination card links are the next stage. The health document reader is a demo with fictional files.</li>
         <li><b>Tuned numbers.</b> Pace, heat sensitivity and the weights are placeholders.</li>
         <li><b>Prompts in Arabic, Urdu and Hindi.</b> Machine drafts. A native speaker needs to check them.</li>
+      </ul>
+    </article>
+    <article class="card">
+      <h2>Built for every walker</h2>
+      <ul class="plain">
+        <li><b>Needs, not diagnoses.</b> The planner asks what you need. A health document only fills in suggestions you confirm.</li>
+        <li><b>Seeing.</b> Large text, high contrast map, easy-to-read font, read aloud, screen reader labels, full keyboard use.</li>
+        <li><b>Hearing.</b> Every alert is written and can vibrate. Nothing depends on sound.</li>
+        <li><b>Moving.</b> Step-free routes, slower pace, rest places closer together.</li>
+        <li><b>Thinking and senses.</b> Simple mode, fewer turns, one step at a time, no animation, nothing flashes.</li>
       </ul>
     </article>
     <article class="card wide">
@@ -215,14 +243,75 @@
       <details><summary>Isn't this just a maps app?</summary><p>Maps find the fastest route. This one chooses a route and a time of day for a body, and says why.</p></details>
       <details><summary>Where is your real data?</summary><p>The routes, buildings and weather are real and public. The strain weights are placeholders. The evidence page shows what the team measured itself.</p></details>
       <details><summary>What if OpenStreetMap is missing a building?</summary><p>Then shade is underestimated for that stretch, and the app shows how many buildings it found and how many had a height. Treat results as an estimate.</p></details>
-      <details><summary>Why one person and not everyone?</summary><p>A route that suits an older adult in July also helps a child or a parent with a pram. The engine is the same; only the pace, sensitivity and rest-place gaps change.</p></details>
+      <details><summary>Why one problem and not every disability?</summary><p>The problem is one: heat-dangerous walking for the people whose bodies handle heat worst. The engine is the same for everyone; only the pace, heat sensitivity, rest gaps, steps and turns change.</p></details>
+      <details><summary>Why don't you ask for a diagnosis?</summary><p>Two people with the same condition can need different routes. We ask what you need. The document reader only suggests answers, runs on the device, and keeps nothing but what you confirm.</p></details>
+      <details><summary>Why not UAE Pass?</summary><p>UAE Pass needs a licensed company and an approval process. It is the next step: identity from UAE Pass, then, with consent, needs from a People of Determination card.</p></details>
     </article>
   </div>
 </main>
 
+<!-- ======================= DIALOGS ======================= -->
+<div class="dlg-back" id="dlg-back" hidden></div>
+<section class="dlg" id="dlg-a11y" role="dialog" aria-modal="true" aria-labelledby="a11y-title" hidden>
+  <header class="dlg-h"><h2 id="a11y-title">Accessibility and settings</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></header>
+  <div class="dlg-b">
+    <p class="note" style="margin-top:0">These change how the app looks and talks. Your choices are saved in this browser only.</p>
+    <fieldset class="opt"><legend>Text size</legend><div class="seg big" role="group" aria-label="Text size"><button type="button" data-text="0" aria-pressed="true">Standard</button><button type="button" data-text="1" aria-pressed="false">Large</button><button type="button" data-text="2" aria-pressed="false">Extra large</button></div></fieldset>
+    <div class="sw-list">
+      <label class="sw"><input type="checkbox" data-a11y="contrast"><span><b>High contrast</b><small>Black text, strong borders, a high-contrast map</small></span></label>
+      <label class="sw"><input type="checkbox" data-a11y="font"><span><b>Easy-to-read font</b><small>Atkinson Hyperlegible, made for low vision</small></span></label>
+      <label class="sw"><input type="checkbox" data-a11y="motion"><span><b>Reduce motion</b><small>No animation or moving map</small></span></label>
+      <label class="sw"><input type="checkbox" data-a11y="simple"><span><b>Simple mode</b><small>Fewer options, plain words, bigger buttons</small></span></label>
+      <label class="sw"><input type="checkbox" data-a11y="voice"><span><b>Read aloud</b><small>Speaks the result and each step of the walk</small></span></label>
+      <label class="sw"><input type="checkbox" data-a11y="alerts"><span><b>Visual and vibration alerts</b><small>For each new step, without sound</small></span></label>
+    </div>
+    <button type="button" class="btn ghost" id="btn-voicetest">Test the voice</button>
+    <details class="keys"><summary>Map and routing keys</summary>
+      <p class="note">Keys pasted here stay in this browser. To use them for everyone, put them in <code>web/config.js</code>.</p>
+      <label class="fld"><span>MapTiler key (map)</span><input type="text" id="key-mt" autocomplete="off" spellcheck="false"></label>
+      <label class="fld"><span>openrouteservice key (wheelchair routes)</span><input type="text" id="key-ors" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button type="button" class="btn" id="btn-keys">Save keys</button><span class="note" id="keys-msg"></span></div>
+    </details>
+    <button type="button" class="btn ghost" id="btn-a11y-reset">Reset to standard</button>
+  </div>
+</section>
+
+<section class="dlg" id="dlg-health" role="dialog" aria-modal="true" aria-labelledby="health-title" hidden>
+  <header class="dlg-h"><h2 id="health-title">Fill in from a health document</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></header>
+  <div class="dlg-b">
+    <div class="privacy"><b>Your document stays on this device.</b> It is read here, nothing is uploaded or saved, and you choose what to use. Only the needs you confirm are used, and only for this visit.</div>
+    <p class="note"><b>Demo:</b> use one of the fictional sample documents below, or your own made-up one. Do not use real medical records.</p>
+    <label class="drop" id="drop"><input type="file" id="health-file" accept=".pdf,.txt,.md,.json,application/pdf,text/plain,application/json"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><b>Choose a file</b><span>or drop it here. PDF, TXT or JSON</span></label>
+    <h3 class="sub-h">Or try a fictional sample</h3>
+    <div class="samples">
+      <button type="button" class="sample" data-sample="samples/sample-a-wheelchair.pdf"><b>Sample A</b><span>Wheelchair user</span></button>
+      <button type="button" class="sample" data-sample="samples/sample-b-older-adult.pdf"><b>Sample B</b><span>Older adult, heart condition</span></button>
+      <button type="button" class="sample" data-sample="samples/sample-c-low-vision.pdf"><b>Sample C</b><span>Low vision</span></button>
+      <button type="button" class="sample" data-sample="samples/sample-d-autistic-adult.pdf"><b>Sample D</b><span>Autistic adult</span></button>
+    </div>
+    <div id="health-out" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="dlg step-dlg" id="dlg-step" role="dialog" aria-modal="true" aria-labelledby="step-title" hidden>
+  <header class="dlg-h"><h2 id="step-title">Step by step</h2><button type="button" class="x" data-close aria-label="Close step by step">&times;</button></header>
+  <div class="dlg-b">
+    <p class="step-n" id="step-n"></p>
+    <div class="step-card" id="step-card" aria-live="assertive"></div>
+    <div class="step-nav">
+      <button type="button" class="btn ghost" id="step-prev">Back</button>
+      <button type="button" class="btn ghost" id="step-say">Say it again</button>
+      <button type="button" class="btn" id="step-next">Next step</button>
+    </div>
+    <p class="note">Use the arrow keys or the buttons. Nothing moves on its own.</p>
+  </div>
+</section>
+
+<script src="config.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="logic.js"></script>
 <script src="walk.js"></script>
+<script src="health.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

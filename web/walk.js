@@ -149,38 +149,42 @@
   }
 
   // ---------- the person ----------
-  var PACE = { child: 1.1, adult: 1.4, older: 1.0, mobility: 0.7 };                  // m/s at comfortable temperature
+  var PACE = { child: 1.1, adult: 1.4, older: 1.0, mobility: 0.7, walker: 0.65, wheelchair: 0.9 };
+  var MOBILE = { mobility: 1, walker: 1, wheelchair: 1 };                  // m/s at comfortable temperature
   var SENS = [1, 1.25, 1.5];                                           // typical, sensitive, very sensitive
   var WEIGHTS = { heat: 0.35, sun: 0.35, gap: 0.15, dur: 0.15 };      // placeholders
   var SUN_HEAT_C = 8;                                                  // placeholder: full direct sun at high elevation adds this much to the shade heat index
   function walkMin(lenM, env, person) {
     var heatH = clamp((env.hi - 27) / 27, 0, 1);
-    return lenM / (PACE[person.age] * (1 - 0.2 * heatH) * (1 - 0.05 * person.sens)) / 60;
+    return lenM / ((person.pace || PACE[person.age] || 1.4) * (1 - 0.2 * heatH) * (1 - 0.05 * person.sens)) / 60;
   }
   function label(r) { return r >= 75 ? 'Severe' : (r >= 50 ? 'High' : (r >= 25 ? 'Moderate' : 'Low')); }
   function strain(env, prof, sun, person) {
     var timeMin = walkMin(prof.lenM, env, person), elevF = clamp(sun.el / 55, 0, 1), sunFrac = 1 - prof.shadeFrac, heatH = clamp((env.hi - 27) / 27, 0, 1);
-    var mult = SENS[person.sens] * ({ older: 1.15, child: 1.1, mobility: 1.3 }[person.age] || 1);
+    var mult = SENS[person.sens] * ({ older: 1.15, child: 1.1, mobility: 1.3, walker: 1.3, wheelchair: 1.3 }[person.age] || 1);
     var effHI = env.hi + SUN_HEAT_C * sunFrac * elevF, sunMin = timeMin * sunFrac;
     var heat = clamp(mult * (effHI - 27) / 27, 0, 1), sunL = clamp(mult * sunMin * elevF / 20, 0, 1);
-    var gap = clamp(prof.maxGapM / (person.age === 'mobility' ? 300 : 800), 0, 1) * (person.age === 'mobility' ? Math.max(heatH, 0.4) : heatH), dur = clamp(timeMin / 30, 0, 1) * heatH;
+    var mob = MOBILE[person.age] || person.restGap, gap = clamp(prof.maxGapM / (person.restGap || (MOBILE[person.age] ? 300 : 800)), 0, 1) * (mob ? Math.max(heatH, 0.4) : heatH), dur = clamp(timeMin / 30, 0, 1) * heatH;
     var score = 100 * (WEIGHTS.heat * heat + WEIGHTS.sun * sunL + WEIGHTS.gap * gap + WEIGHTS.dur * dur);
     return { score: score, label: label(score), effHI: effHI, sunMin: sunMin, timeMin: timeMin };
   }
   // routes: [{ prof, ... }]. accept: extra minutes the person will walk. Returns indices and the comparison.
   function pickWalk(routes, env, sun, person, accept) {
-    var info = routes.map(function (r) { var s = strain(env, r.prof, sun, person); return { strain: s, time: s.timeMin }; });
-    var short = 0, i;
-    for (i = 1; i < routes.length; i++) { if (info[i].time < info[short].time) { short = i; } }
+    // cost = heat strain, plus a small penalty per turn for people who want simple routes
+    var info = routes.map(function (r) { var s = strain(env, r.prof, sun, person); return { strain: s, time: s.timeMin, cost: s.score + (person.turnW || 0) * Math.min(r.prof.turns || 0, 20) }; });
+    var ok = routes.map(function (r) { return !(person.avoidSteps && r.stepFree === false); });
+    if (!ok.some(Boolean)) { ok = routes.map(function () { return true; }); }
+    var short = -1, i;
+    for (i = 0; i < routes.length; i++) { if (ok[i] && (short < 0 || info[i].time < info[short].time)) { short = i; } }
     var best = short;
     for (i = 0; i < routes.length; i++) {
-      if (info[i].time <= info[short].time + accept + 1e-9 && (info[i].strain.score < info[best].strain.score - 1e-9)) { best = i; }
+      if (ok[i] && info[i].time <= info[short].time + accept + 1e-9 && (info[i].cost < info[best].cost - 1e-9)) { best = i; }
     }
     return { shortIdx: short, safeIdx: best, info: info };
   }
 
   function levelFor(env, sunFrac, person) {
-    var sens = person.sens + (person.age === 'older' || person.age === 'mobility' ? 1 : 0);
+    var sens = person.sens + (person.age === 'older' || MOBILE[person.age] ? 1 : 0);
     if (env.hi >= 51) { return 'severe'; }
     if (env.hi >= 39 || (env.hi >= 32 && sens >= 2 && sunFrac > 0.4)) { return 'high'; }
     return 'low';
@@ -202,7 +206,7 @@
     }
     if (b.prof.stops.length) { reasons.push('There ' + (b.prof.stops.length === 1 ? 'is 1 place' : 'are ' + b.prof.stops.length + ' places') + ' to rest or cool down within 40 m of the shade-first route; the longest gap between them is ' + Math.round(b.prof.maxGapM) + ' m.'); }
     else { reasons.push('No benches, shelters or cool indoor places were found near this route, so plan to carry water.'); }
-    if (person.age !== 'adult' || person.sens > 0) { reasons.push('Scores are raised for this person (' + ({ older: 'older adult', child: 'child', mobility: 'reduced mobility', adult: 'adult' }[person.age]) + (person.sens ? ', heat-sensitive' : '') + ')' + (person.age === 'mobility' ? ', the pace is ' + PACE.mobility + ' m/s, and long gaps between places to rest count heavily.' : ' and the walking pace is slower.')); }
+    if (person.age !== 'adult' || person.sens > 0) { reasons.push('Scores are raised for this person (' + ({ older: 'older adult', child: 'child', mobility: 'reduced mobility', walker: 'cane or walker', wheelchair: 'wheelchair user', adult: 'adult' }[person.age]) + (person.sens ? ', heat-sensitive' : '') + ')' + (MOBILE[person.age] ? ', the pace is ' + (person.pace || PACE[person.age]) + ' m/s, and long gaps between places to rest count heavily.' : ' and the walking pace is slower.')); }
     return {
       env: env, sun: sun, person: person, same: same, accept: accept, reasons: reasons, level: levelFor(env, 1 - b.prof.shadeFrac, person),
       short: { prof: a.prof, time: ia.time, strain: ia.strain }, safe: { prof: b.prof, time: ib.time, strain: ib.strain },
@@ -277,7 +281,7 @@
       return { lenM: p.lenM, sunM: p.lenM * (1 - p.shadeFrac) };
     });
     lams.forEach(function (lam) {
-      var path = dijkstra(d, from, to, function (k) { if (person.age === 'mobility' && d.edges[k].steps) { return Infinity; } return ep[k].lenM / 1.2 / 60 + lam * ep[k].sunM / 1.2 / 60; });
+      var path = dijkstra(d, from, to, function (k) { if ((person.avoidSteps || MOBILE[person.age]) && d.edges[k].steps) { return Infinity; } return ep[k].lenM / 1.2 / 60 + lam * ep[k].sunM / 1.2 / 60; });
       if (!path) { return; }
       var key = path.join('-'); if (seen[key]) { return; } seen[key] = 1;
       var pts = path.map(function (n) { return [d.nodes[n].x, d.nodes[n].y]; });
