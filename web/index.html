@@ -6,9 +6,9 @@
 <title>Darb: the shaded way to walk Abu Dhabi</title>
 <meta name="description" content="Darb finds the walk with the most shade, places to rest and no stairs, for People of Determination and anyone who feels the heat first.">
 <meta name="theme-color" content="#14332F"><link rel="manifest" href="manifest.webmanifest">
-<script>(function(){var h=location.hash;if(/^#(home|pick|route|go|needs|about|try-\d)$/.test(h)){location.replace('app.html'+h);return}var d=document.documentElement,t,a={};try{t=localStorage.getItem('darb-theme');a=JSON.parse(localStorage.getItem('safeeta-a11y')||'{}')}catch(e){}d.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.className='js'+(a.motion||matchMedia('(prefers-reduced-motion:reduce)').matches?' still':'')+(a.contrast?' hc':'')+(a.text?' big':'')+(a.font?' rf':'')})()</script>
+<script>(function(){var h=location.hash;if(/^#(home|pick|route|go|needs|about|try-\d)$/.test(h)){location.replace('app.html'+h);return}var d=document.documentElement,t,a={};try{t=localStorage.getItem('darb-theme');a=JSON.parse(localStorage.getItem('darb-a11y')||'{}')}catch(e){}d.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.className='js'+(a.motion||matchMedia('(prefers-reduced-motion:reduce)').matches?' still':'')+(a.contrast?' hc':'')+(a.text?' big':'')+(a.font?' rf':'')})()</script>
 <link rel="preload" href="vendor/fonts/alexandria-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts.css?v=30"><link rel="stylesheet" href="landing.css?v=30">
+<link rel="stylesheet" href="fonts.css?v=31"><link rel="stylesheet" href="landing.css?v=31">
 <link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 </head>
 <body>
@@ -80,7 +80,7 @@
       <div class="rr"><span>Shortest way</span><div class="rb"><i class="r1" id="r1"></i></div><b id="p1">11.6 min in the sun</b></div>
       <div class="rr"><span>Darb&rsquo;s way</span><div class="rb"><i class="r2" id="r2"></i></div><b id="p2">7.4 min in the sun</b></div>
     </div>
-    <p class="lead"><b>About a third less sun, for <span id="p-more">2</span> more minutes of walking.</b> These are <span id="p-trips">200</span> real trips in central Abu Dhabi, simulated for July at 10 am, 2 pm and 4 pm for someone who walks slowly. <a href="data/real-walks.csv" download>Download our data</a></p>
+    <p class="lead"><b><span id="p-cut">A third</span> less sun, for <span id="p-more">2</span> more minutes of walking.</b> These are <span id="p-trips">200</span> real trips in central Abu Dhabi, simulated for July at 10 am, 2 pm and 4 pm for someone who walks slowly. <a href="data/real-walks.csv" download>Download our data</a></p>
   </div>
 </section>
 
@@ -128,6 +128,6 @@
   <footer>Made for the MBZUAI NextGen Winter 2026 hackathon. Map data &copy; OpenStreetMap contributors. Weather from Open-Meteo.</footer>
 </section>
 </main>
-<script src="logic.js?v=30"></script><script src="walk.js?v=30"></script><script src="streets.js?v=30"></script><script src="landing.js?v=30"></script>
+<script src="logic.js?v=31"></script><script src="walk.js?v=31"></script><script src="streets.js?v=31"></script><script src="landing.js?v=31"></script>
 </body>
 </html>

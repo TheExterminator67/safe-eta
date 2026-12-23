@@ -159,6 +159,11 @@
       if (m > 38 && d - last > 16) { marks.push({ d: d, t: t, k: k }); last = d; }
       else if (seg[k].n && seg[k].n !== seg[k - 1].n && d - last > 25 && seg[k].len + (seg[k + 1] ? seg[k + 1].len : 0) > 12) { var before = ''; for (var q = k - 1; q >= 0 && !before; q--) { before = seg[q].n; } if (before !== seg[k].n) { marks.push({ d: d, t: 0, k: k }); last = d; } }
     }
+    // two quick bends close together are one turn, or none if they cancel out; a gentle bend on the same path is not worth saying
+    for (k = 0; k + 1 < marks.length; k++) {
+      if (marks[k].t && marks[k + 1].t && marks[k + 1].d - marks[k].d < 24) { var sum = marks[k].t + marks[k + 1].t; if (Math.abs(sum) < 38) { marks.splice(k, 2); } else { marks.splice(k, 2, { d: marks[k].d, t: Math.max(-170, Math.min(170, sum)), k: marks[k + 1].k }); } k = Math.max(-1, k - 2); }
+    }
+    marks = marks.filter(function (x) { if (!x.t || Math.abs(x.t) >= 60) { return true; } var b = what(seg[x.k - 1]), c = what(seg[Math.min(seg.length - 1, x.k)]); return b !== c; });
     var steps = [], total = cum[cum.length - 1];
     function mod(t) { var m = Math.abs(t), s = t > 0 ? 'right' : 'left'; return m < 38 ? 'straight' : (m < 60 ? 'slight ' + s : (m > 135 ? 'sharp ' + s : s)); }
     function nameFrom(k0, d1) { var best = '', bl = -1, m = {}, j; for (j = k0; j < seg.length && cum[j] < d1; j++) { var w = what(seg[j]); if (!w) { continue; } m[w] = (m[w] || 0) + seg[j].len; if (m[w] > bl) { bl = m[w]; best = w; } } return best; }

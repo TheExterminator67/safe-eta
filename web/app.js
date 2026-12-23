@@ -269,7 +269,7 @@
         if (s.type === 'arrive' && !last) { return; } if (s.type === 'depart' && !first) { return; }
         if (s.type === 'depart') { txt = 'Start walking' + (s.name ? ' on ' + s.name : ''); ic = '\u25CF'; }
         else if (s.type === 'arrive') { txt = 'Arrive at your destination'; ic = '\u2691'; }
-        else if (s.type === 'turn' || s.type === 'end of road' || s.type === 'fork' || s.type === 'on ramp' || s.type === 'off ramp') { txt = (s.mod && s.mod !== 'straight') ? 'Turn ' + s.mod + (s.name ? ' onto ' + s.name : '') : 'Continue' + (s.name ? ' on ' + s.name : ''); }
+        else if (s.type === 'turn' || s.type === 'end of road' || s.type === 'fork' || s.type === 'on ramp' || s.type === 'off ramp') { var same = s.name && k > 0 && r.steps[k - 1].name === s.name; txt = (s.mod && s.mod !== 'straight') ? (/^slight/.test(s.mod) ? 'Bear ' + s.mod.slice(7) : 'Turn ' + s.mod) + (s.name ? (same ? ' and stay on ' : ' onto ') + s.name : '') : 'Continue' + (s.name ? ' on ' + s.name : ''); }
         else if (s.type === 'roundabout' || s.type === 'rotary') { txt = 'At the roundabout, continue' + (s.name ? ' on ' + s.name : ''); ic = '\u21BB'; }
         else { txt = 'Continue' + (s.name ? ' on ' + s.name : ''); }
         if (s.dist >= 6 || s.type === 'arrive' || s.type === 'depart') { legs.push({ kind: 'go', ic: ic, title: txt, start: at, end: at + s.dist, shade: shadeIn(at, at + s.dist) }); }
@@ -473,8 +473,8 @@
     applyA11y(); syncControls();
   }
   function loadA11y() {
-    try { var a = JSON.parse(localStorage.getItem('safeeta-a11y') || 'null'); if (a) { Object.assign(st.a11y, a); } } catch (e) { /* none */ }
-    if (!localStorage.getItem('safeeta-a11y')) {
+    try { var a = JSON.parse(localStorage.getItem('darb-a11y') || 'null'); if (a) { Object.assign(st.a11y, a); } } catch (e) { /* none */ }
+    if (!localStorage.getItem('darb-a11y')) {
       if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { st.a11y.motion = true; }
       if (window.matchMedia && matchMedia('(prefers-contrast: more)').matches) { st.a11y.contrast = true; }
     }
@@ -491,7 +491,9 @@
       if (applyA11y.hc !== !!a.contrast) { applyA11y.hc = !!a.contrast; setTiles(); }
       setTimeout(function () { map.invalidateSize(); }, 60);
     }
-    try { localStorage.setItem('safeeta-a11y', JSON.stringify(a)); } catch (e) { /* none */ }
+    // remember only what the person chose; settings switched on by a profile or an example end with it
+    var keep = Object.assign({}, a); Object.keys(st.auto).forEach(function (k) { keep[k] = k === 'text' ? 0 : false; });
+    try { localStorage.setItem('darb-a11y', JSON.stringify(keep)); } catch (e) { /* none */ }
   }
   function setTheme(t, keep) {
     var apply = function () { document.documentElement.dataset.theme = t; $('theme').setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'); if (map) { drawMap(); } };
@@ -1221,7 +1223,7 @@
     if (tr || !location.hash || location.hash === '#') { history.replaceState(null, '', '#home'); }
     initMap(); bindUI(); bindBot(); bindNav();
     var had = loadProfile(); loadA11y(); bindHealth();
-    if (!had) { applyNeedsToDisplay(); }
+    applyNeedsToDisplay();
     syncControls(); renderNotes(); loadWx(); show();
     if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () { /* works without it */ }); }
     fetchJSON('data/real-walks.json', {}, 8000).then(function (j) { $('rw-a').textContent = j.sun[0].toFixed(1); $('rw-b').textContent = j.sun[1].toFixed(1) + ' minutes'; $('rw-c').textContent = Math.round(j.time[1] - j.time[0]); }, function () { /* the written numbers stay */ });

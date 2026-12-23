@@ -1,7 +1,7 @@
 /* Lets Darb open without internet. This site's own files: newest version first, saved copy if offline.
    Map squares (data/) and map pictures you have already seen: saved copy first. */
-var V = 'darb-1', TILES = 'darb-tiles-1';
-var SHELL = ['./', 'index.html', 'app.html', 'style.css?v=30', 'landing.css?v=30', 'landing.js?v=30', 'fonts.css?v=30', 'config.js?v=30', 'logic.js?v=30', 'walk.js?v=30', 'streets.js?v=30', 'health.js?v=30', 'app.js?v=30', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/fonts/alexandria-latin-wght-normal.woff2', 'vendor/fonts/alexandria-arabic-wght-normal.woff2', 'logo.png', 'logo-sm.png', 'icon.png', 'data/index.json'];
+var V = 'darb-2', TILES = 'darb-tiles-1';
+var SHELL = ['./', 'index.html', 'app.html', 'style.css?v=31', 'landing.css?v=31', 'landing.js?v=31', 'fonts.css?v=31', 'config.js?v=31', 'logic.js?v=31', 'walk.js?v=31', 'streets.js?v=31', 'health.js?v=31', 'app.js?v=31', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/fonts/alexandria-latin-wght-normal.woff2', 'vendor/fonts/alexandria-arabic-wght-normal.woff2', 'logo.png', 'logo-sm.png', 'icon.png', 'data/index.json'];
 self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(caches.open(V).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () { /* optional file */ }); })); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V && k !== TILES; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 function trim(name, max) { caches.open(name).then(function (c) { c.keys().then(function (k) { if (k.length > max) { c.delete(k[0]); } }); }); }

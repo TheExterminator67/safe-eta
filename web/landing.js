@@ -55,9 +55,9 @@
   var P = { walks: 600, trips: 200, sun: [11.6, 7.4], time: [22, 24] }, raced = false;
   function race() { raced = true; $('r1').style.width = '100%'; $('r2').style.width = (100 * P.sun[1] / P.sun[0]) + '%'; }
   fetch('data/real-walks.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (!j || !j.sun) { return; } P = j; $('p-walks').querySelector ? null : null;
+    if (!j || !j.sun) { return; } P = j;
     var el = $('p-walks'); if (el && String(j.walks) !== el.textContent.trim()) { var t = el.querySelector('.w>span') || el; t.textContent = j.walks; }
-    $('p1').textContent = j.sun[0].toFixed(1) + ' min in the sun'; $('p2').textContent = j.sun[1].toFixed(1) + ' min in the sun'; $('p-more').textContent = Math.round(j.time[1] - j.time[0]); $('p-trips').textContent = j.trips; if (raced) { race(); }
+    $('p-cut').textContent = Math.round(100 * (1 - j.sun[1] / j.sun[0])) + '%'; $('p1').textContent = j.sun[0].toFixed(1) + ' min in the sun'; $('p2').textContent = j.sun[1].toFixed(1) + ' min in the sun'; $('p-more').textContent = Math.round(j.time[1] - j.time[0]); $('p-trips').textContent = j.trips; if (raced) { race(); }
   }).catch(function () { /* the written numbers stay */ });
 
   // ---------- sheets: each one waits at its end while the next slides over it
