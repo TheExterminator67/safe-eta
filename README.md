@@ -25,7 +25,7 @@ DARB plans walks in Abu Dhabi around shade, places to rest, stairs and the perso
 | `web/classic.html`, `app.js`, `style.css`, `health.js` | The earlier version, unchanged except for the logo |
 | `ml/` | Training data, training script, simple baseline, held-out test and results for the needs reader |
 | `brand/` | Logo files |
-| `tools/` | Saves the street map while publishing, and makes the 600-walk dataset |
+| `tools/` | Saves the street map while publishing, and makes the 600-walk dataset. `tools/city/` works out the City 2056 page |
 
 Everything runs in the browser. There is no server, no account and no key needed. What a person types, says or uploads about their needs is not sent anywhere by DARB. The browser's own speech service may send audio to its maker. Searching for a place outside the built-in list sends that search to OpenStreetMap Nominatim.
 
