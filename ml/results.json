@@ -1,0 +1,120 @@
+{
+ "model": {
+  "all": {
+   "precision": 0.824,
+   "recall": 0.691,
+   "f1": 0.752,
+   "exact": 0.644,
+   "n": 87
+  },
+  "english": {
+   "precision": 0.843,
+   "recall": 0.729,
+   "f1": 0.782,
+   "exact": 0.683,
+   "n": 63
+  },
+  "arabic": {
+   "precision": 0.765,
+   "recall": 0.591,
+   "f1": 0.667,
+   "exact": 0.542,
+   "n": 24
+  }
+ },
+ "keywords": {
+  "all": {
+   "precision": 0.844,
+   "recall": 0.333,
+   "f1": 0.478,
+   "exact": 0.414,
+   "n": 87
+  },
+  "english": {
+   "precision": 0.844,
+   "recall": 0.458,
+   "f1": 0.593,
+   "exact": 0.508,
+   "n": 63
+  },
+  "arabic": {
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "exact": 0.167,
+   "n": 24
+  }
+ },
+ "per_need": {
+  "wheel": {
+   "precision": 0.889,
+   "recall": 1.0,
+   "f1": 0.941,
+   "exact": 0.989,
+   "n": 87
+  },
+  "cane": {
+   "precision": 1.0,
+   "recall": 0.7,
+   "f1": 0.824,
+   "exact": 0.966,
+   "n": 87
+  },
+  "blind": {
+   "precision": 0.556,
+   "recall": 0.625,
+   "f1": 0.588,
+   "exact": 0.92,
+   "n": 87
+  },
+  "low": {
+   "precision": 0.714,
+   "recall": 0.556,
+   "f1": 0.625,
+   "exact": 0.931,
+   "n": 87
+  },
+  "colour": {
+   "precision": 1.0,
+   "recall": 0.8,
+   "f1": 0.889,
+   "exact": 0.989,
+   "n": 87
+  },
+  "deaf": {
+   "precision": 0.889,
+   "recall": 1.0,
+   "f1": 0.941,
+   "exact": 0.989,
+   "n": 87
+  },
+  "simple": {
+   "precision": 0.857,
+   "recall": 0.75,
+   "f1": 0.8,
+   "exact": 0.966,
+   "n": 87
+  },
+  "tired": {
+   "precision": 0.875,
+   "recall": 0.7,
+   "f1": 0.778,
+   "exact": 0.954,
+   "n": 87
+  },
+  "slow": {
+   "precision": 0.75,
+   "recall": 0.375,
+   "f1": 0.5,
+   "exact": 0.931,
+   "n": 87
+  },
+  "rest": {
+   "precision": 0.75,
+   "recall": 0.429,
+   "f1": 0.545,
+   "exact": 0.943,
+   "n": 87
+  }
+ }
+}
