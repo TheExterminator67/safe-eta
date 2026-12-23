@@ -1,0 +1,41 @@
+{
+ "test_sentences": 252,
+ "model": {
+  "n": 252,
+  "intent": 0.964,
+  "places_exact": 0.696,
+  "all_exact": 0.758
+ },
+ "model_en": {
+  "n": 194,
+  "intent": 0.964,
+  "places_exact": 0.75,
+  "all_exact": 0.784
+ },
+ "model_ar": {
+  "n": 58,
+  "intent": 0.966,
+  "places_exact": 0.525,
+  "all_exact": 0.672
+ },
+ "rules": {
+  "n": 252,
+  "intent": 0.635,
+  "places_exact": 0.048,
+  "all_exact": 0.063
+ },
+ "rules_en": {
+  "n": 194,
+  "intent": 0.608,
+  "places_exact": 0.062,
+  "all_exact": 0.072
+ },
+ "rules_ar": {
+  "n": 58,
+  "intent": 0.724,
+  "places_exact": 0.0,
+  "all_exact": 0.034
+ },
+ "note": "Test wording was written before training and locked. Its place names never appear in training. Written by the team's AI assistant, not collected from users.",
+ "scored": "Second scoring of the locked test. A first version trained on narrower wording scored 0.363 on places. It was improved using a separate practice set only."
+}
