@@ -26,7 +26,6 @@ jobs:
           key: mapdata-${{ hashFiles('tools/*.js') }}
       - name: Save the walking map
         if: steps.mapdata.outputs.cache-hit != 'true'
-        continue-on-error: true
         run: node tools/build-data.js web/data && node tools/real-walks.js web/data
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
