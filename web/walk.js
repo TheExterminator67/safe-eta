@@ -166,12 +166,14 @@
     var heat = clamp(mult * (effHI - 27) / 27, 0, 1), sunL = clamp(mult * sunMin * elevF / 20, 0, 1);
     var mob = MOBILE[person.age] || person.restGap, gap = clamp(prof.maxGapM / (person.restGap || (MOBILE[person.age] ? 300 : 800)), 0, 1) * (mob ? Math.max(heatH, 0.4) : heatH), dur = clamp(timeMin / 30, 0, 1) * heatH;
     var score = 100 * (WEIGHTS.heat * heat + WEIGHTS.sun * sunL + WEIGHTS.gap * gap + WEIGHTS.dur * dur);
-    return { score: score, label: label(score), effHI: effHI, sunMin: sunMin, timeMin: timeMin };
+    // For ranking only: the same sum without the 0-100 ceiling, so routes can still be told apart on the hottest days.
+    var rank = 100 * (WEIGHTS.heat * Math.max(0, mult * (effHI - 27) / 27) + WEIGHTS.sun * mult * sunMin * elevF / 20 + WEIGHTS.gap * gap + WEIGHTS.dur * timeMin / 30 * heatH);
+    return { score: score, rank: rank, label: label(score), effHI: effHI, sunMin: sunMin, timeMin: timeMin };
   }
   // routes: [{ prof, ... }]. accept: extra minutes the person will walk. Returns indices and the comparison.
   function pickWalk(routes, env, sun, person, accept) {
     // cost = heat strain, plus a small penalty per turn for people who want simple routes
-    var info = routes.map(function (r) { var s = strain(env, r.prof, sun, person); return { strain: s, time: s.timeMin, cost: s.score + (person.turnW || 0) * Math.min(r.prof.turns || 0, 20) }; });
+    var info = routes.map(function (r) { var s = strain(env, r.prof, sun, person); return { strain: s, time: s.timeMin, cost: s.rank + (person.turnW || 0) * Math.min(r.prof.turns || 0, 20) }; });
     var ok = routes.map(function (r) { return !(person.avoidSteps && r.stepFree === false); });
     if (!ok.some(Boolean)) { ok = routes.map(function () { return true; }); }
     var short = -1, i;
