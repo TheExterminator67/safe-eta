@@ -1,36 +1,35 @@
-/* Safe ETA, walking planner. Runs entirely in the browser: routes, buildings and weather come straight from public services. */
+/* DARB, the safest walk in the heat. Runs in the browser: routes, buildings and weather come straight from public services. */
 (function () {
   'use strict';
   var S = window.SafeETA, W = window.SafeWalk, L = window.L;
   var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var r0 = function (x) { return Math.round(x); };
   var r1 = function (x) { return Math.round(x * 10) / 10; };
   var MONTH_IDX = { Jan: 0, Mar: 2, May: 4, Jul: 6, Oct: 9, Dec: 11 };
-  var PEOPLE = [{ key: 'adult', name: 'Adult', color: '#2563eb' }, { key: 'older', name: 'Older adult', color: '#0b7a75' }, { key: 'walker', name: 'Cane or walker', color: '#7c3aed' }, { key: 'wheelchair', name: 'Wheelchair', color: '#be185d' }, { key: 'child', name: 'Child', color: '#d97706' }];
+  var PEOPLE = [{ key: 'adult', name: 'Walks easily', color: '#2563eb' }, { key: 'older', name: 'Walks slowly', color: '#0b7a75' }, { key: 'walker', name: 'Cane or walker', color: '#7c3aed' }, { key: 'wheelchair', name: 'Wheelchair', color: '#be185d' }, { key: 'child', name: 'Child', color: '#d97706' }];
   var MOBILE = { walker: 1, wheelchair: 1, mobility: 1 };
   var CFG = window.SAFE_ETA_CONFIG || {};
   function keyOf(k) { try { var v = localStorage.getItem('safeeta-key-' + k); if (v) { return v; } } catch (e) { /* none */ } return CFG[k] || ''; }
   var LANDMARKS = [
-    ['Corniche, Abu Dhabi', 24.4756, 54.3320], ['Marina Mall', 24.4760, 54.3226], ['Al Bateen', 24.4540, 54.3350], ['Khalidiyah Mall', 24.4690, 54.3540],
-    ['Al Wahda Mall', 24.4690, 54.3727], ['Al Maryah Island (The Galleria)', 24.5017, 54.3883], ['Al Reem Island', 24.4995, 54.4050], ['Saadiyat Island (Louvre Abu Dhabi)', 24.5336, 54.3985],
-    ['NYU Abu Dhabi', 24.5232, 54.4350], ['Zayed Sports City', 24.4170, 54.4530], ['Sheikh Zayed Grand Mosque', 24.4128, 54.4749], ['Mussafah', 24.3500, 54.4900],
-    ['Khalifa City', 24.4180, 54.5700], ['Al Raha Mall', 24.4528, 54.5917], ['Yas Mall', 24.4885, 54.6075], ['Masdar City', 24.4297, 54.6159], ['MBZUAI, Masdar City', 24.4331, 54.6143],
-    ['Abu Dhabi International Airport', 24.4330, 54.6511]
+    ['Corniche, Abu Dhabi', 24.4756, 54.3320], ['Marina Mall', 24.4760, 54.3226], ['Qasr Al Hosn', 24.4823, 54.3549], ['Al Bateen', 24.4540, 54.3350], ['Khalidiyah Mall', 24.4690, 54.3540],
+    ['Al Wahda Mall', 24.4690, 54.3727], ['Al Maryah Island (The Galleria)', 24.5017, 54.3883], ['Al Reem Island', 24.4995, 54.4050], ['Louvre Abu Dhabi', 24.5336, 54.3985],
+    ['NYU Abu Dhabi', 24.5232, 54.4350], ['Zayed Sports City', 24.4170, 54.4530], ['Sheikh Zayed Grand Mosque', 24.4128, 54.4749], ['Khalifa City', 24.4180, 54.5700],
+    ['Al Raha Mall', 24.4528, 54.5917], ['Yas Mall', 24.4885, 54.6075], ['Masdar City', 24.4297, 54.6159], ['MBZUAI, Masdar City', 24.4331, 54.6143]
   ].map(function (a) { return { name: a[0], lat: a[1], lon: a[2], src: 'Landmark' }; });
   var EXAMPLES = [
-    { t: 'Fatima, older adult', s: 'July, 2 pm: Marina Mall to the Corniche', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Jul', hour: 14 },
-    { t: 'The same walk in winter', s: 'December, 2 pm', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Dec', hour: 14 },
-    { t: 'Wheelchair user', s: 'October, 4 pm: step-free, long sunny gaps count heavily', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'wheelchair', sens: 2, month: 'Oct', hour: 16 },
-    { t: 'Low vision, simple route', s: 'May, 10 am: fewer turns, read aloud', from: 'Khalidiyah Mall', to: 'Al Wahda Mall', age: 'adult', sens: 1, month: 'May', hour: 10, needs: { vision: 1, calm: true } },
-    { t: 'Adult, longer walk', s: 'July, 1 pm: Khalidiyah Mall to Al Wahda Mall', from: 'Khalidiyah Mall', to: 'Al Wahda Mall', age: 'adult', sens: 0, month: 'Jul', hour: 13 },
-    { t: 'Demo district (no internet)', s: 'Invented buildings, real sun. Works offline', demo: true, age: 'older', sens: 1, month: 'Jul', hour: 14 }
+    { t: 'Fatima, walks slowly', s: 'July, 2 pm: Marina Mall to the Corniche', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Jul', hour: 14 },
+    { t: 'Wheelchair user', s: 'October, 4 pm: no stairs, heat counts a lot', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'wheelchair', sens: 2, month: 'Oct', hour: 16 },
+    { t: 'Low vision, simple route', s: 'May, 10 am: fewer turns, spoken directions', from: 'Khalidiyah Mall', to: 'Al Wahda Mall', age: 'adult', sens: 1, month: 'May', hour: 10, needs: { vision: 1, calm: true } },
+    { t: 'The same walk in winter', s: 'December, 2 pm: Marina Mall to the Corniche', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Dec', hour: 14 },
+    { t: 'Demo district (works offline)', s: 'Invented streets with stairs, real sun', demo: true, age: 'wheelchair', sens: 1, month: 'Jul', hour: 14 }
   ];
-  var st = { from: null, to: null, age: 'older', sens: 1, month: 'Jul', hour: 14, accept: 6, wx: 'month', wxData: null, lang: 'en', mode: 'live', sel: 0, token: 0,
-    layers: { shadow: 1, rest: 1, alt: 1, trees: 0 }, data: null, res: null, picking: null, focus: null, mem: {}, fit: true, ex: -1,
+  function nowHour() { var d = new Date(Date.now() + 4 * 3600000); return d.getUTCHours(); }
+  var st = { from: null, to: null, age: 'older', sens: 1, month: 'Jul', hour: nowHour(), accept: 6, wx: 'live', wxData: null, lang: 'en', mode: 'live', sel: 0, token: 0,
+    layers: { shadow: 1, rest: 1, alt: 1, trees: 0 }, data: null, res: null, picking: null, focus: null, mem: {}, fit: true, ex: -1, screen: 'home', pickFor: 'to',
     needs: { vision: 0, hearing: false, calm: false, restOften: false, restGap: 0 }, a11y: { text: 0, contrast: false, font: false, motion: false, simple: false, voice: false, alerts: false }, step: 0 };
   var map, canvasR, G = {}, rafId = 0;
-
   // ------------------------------------------------------------------ small helpers
   function fetchJSON(url, opt, ms) {
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t, o = opt || {};
@@ -48,7 +47,7 @@
   }
   function busy(on, text) { $('busy').hidden = !on; if (text) { $('busy-text').textContent = text; } }
   function setMode(m, label) {
-    st.mode = m; var c = $('mode-chip'); c.className = 'chip-mode' + (m === 'demo' ? ' demo' : '');
+    st.mode = m; var c = $('mode-chip'); c.className = 'mode' + (m === 'demo' ? ' demo' : '');
     $('mode-text').textContent = label || (m === 'demo' ? 'Demo district' : 'Live map data');
     document.body.classList.toggle('demo-fade', m === 'demo');
   }
@@ -173,17 +172,16 @@
   }
   function envAt(hour) { return (st.wx === 'live' && st.wxData) ? S.envFrom(st.wxData.temp[hour], st.wxData.rh[hour], 'live') : S.climate(hour, st.month); }
   function wxLabel() { return (st.wx === 'live' && st.wxData) ? 'Open-Meteo forecast for today' : 'Typical ' + S.MONTH_NAMES[st.month] + ' profile'; }
-
   // ------------------------------------------------------------------ planning
   function tripKey() { return [st.from.lat, st.from.lon, st.to.lat, st.to.lon].map(function (x) { return x.toFixed(4); }).join(','); }
   function plan() {
-    if (!st.from || !st.to) { renderEmpty(); drawMap(); return; }
+    if (!st.from || !st.to) { drawMap(); return; }
     if (st.from.lat === st.to.lat && st.from.lon === st.to.lon) { toast('Choose two different places.'); return; }
     var tok = ++st.token, wxp = Promise.resolve(null);
     st.sel = null; st.focus = null; st.fit = true;
     if (st.mode === 'demo') { st.data = null; return finish(tok); }
     if (haversine(st.from.lat, st.from.lon, st.to.lat, st.to.lon) > 4000) { toast('Walks under 4 km only. Choose places closer together.', { err: true }); return; }
-    busy(true, 'Finding routes and shade');
+    busy(true, 'Finding the safest walk');
     var key = tripKey(), dp;
     if (st.mem[key]) { dp = Promise.resolve(st.mem[key]); }
     else { dp = liveData(st.from, st.to).then(function (raw) { if (!raw.degraded) { st.mem[key] = raw; cachePut(key, raw); } return raw; })
@@ -209,13 +207,6 @@
       toast('Could not load live walking data (' + e.message + ').', { err: true, action: { label: 'Use the demo district', fn: function () { startExample(EXAMPLES.length - 1); } } });
     });
   }
-  function showTab(t) {
-    ['plan', 'routes', 'details'].forEach(function (k) { $('tab-' + k).hidden = k !== t; });
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs [data-tab]'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === t)); });
-    $('side').scrollTop = 0; $('side').classList.remove('low');
-  }
-  function finish(tok) { if (tok !== st.token) { return; } busy(false); compute(); if (st.res) { showTab('routes'); } }
-
   function demoRoutes(age, sun, env) {
     var d = W.district();
     return W.districtRoutes(st.from.node, st.to.node, sun, person(age), env);
@@ -249,7 +240,6 @@
     if (st.a11y.alerts) { buzz([120]); }
   }
   function scheduleDraw() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawMap); }
-
   // ------------------------------------------------------------------ results panel
   var TYPES = { bench: ['B', 'Bench or shelter'], shelter: ['B', 'Bench or shelter'], mall: ['C', 'Cool place indoors'], cafe: ['C', 'Cool place indoors'], cool: ['C', 'Cool place indoors'], water: ['W', 'Drinking water'], park: ['P', 'Park'] };
   function rname(i) {
@@ -268,11 +258,6 @@
     if (r.stepFree === true) { t.push('<span class="tag g">Step-free</span>'); }
     if ((st.needs.calm || st.needs.vision) && R.routes.length > 1 && r.prof.turns !== undefined) { var mt = Infinity; R.routes.forEach(function (q) { mt = Math.min(mt, q.prof.turns); }); if (r.prof.turns <= mt) { t.push('<span class="tag g">Fewest turns</span>'); } }
     return t.join('');
-  }
-  function lvlColorPos(score) { return Math.max(2, Math.min(98, score)); }
-  function renderEmpty() {
-    $('sumbar').hidden = true; st.res = null;
-    $('res-routes').innerHTML = '<div class="card empty"><b>No walk planned yet</b>Search a start and a destination above, tap the pin button to pick on the map, or try an example in the Plan tab.</div>'; $('res-details').innerHTML = $('res-routes').innerHTML;
   }
   function legsFor(R, i) {
     var r = R.routes[i], p = r.prof, legs = [], total = p.lenM;
@@ -318,44 +303,7 @@
         ((b.h % 2 === 0) ? '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="10" fill="#5b6b77">' + b.h + '</text>' : '');
     }).join('') + '</svg>';
     var now = bars.filter(function (b) { return b.h === st.hour; })[0];
-    return '<section class="card when"><h2>When to go</h2>' + svg + '<p class="cap">Lowest strain around <b>' + S.fmtTime(best.h) + '</b> (' + best.label + '). At ' + S.fmtTime(st.hour) + ' it is <b class="lvl ' + now.label + '">' + now.label + '</b> for this route.</p></section>';
-  }
-  function renderResults() {
-    var R = st.res, c = R.cmp, i = st.sel, r = R.routes[i], pk = R.pk, inf = pk.info[i], p = r.prof, s = inf.strain, h = '';
-    var short = pk.info[pk.shortIdx], safe = pk.info[pk.safeIdx];
-    var deg = !R.demo && st.data && st.data.degraded;
-    var title = deg ? 'Routes found, shade unknown' : (c.same ? 'The shortest walk is also the best one' : 'Take the shade-first route');
-    var sub = deg ? 'The shade and rest-place service did not answer, so the routes cannot be ranked by shade. Try again in a moment.' : c.same ? 'No other route within ' + st.accept + ' extra minutes is easier on the body.' : (safe.time - short.time < 0.5 ? 'About the same time, but it cuts' : 'It adds ' + r1(safe.time - short.time) + ' min but cuts') + ' heat strain by ' + c.cut + '% and puts ' + r0(100 * (R.routes[pk.safeIdx].prof.shadeFrac - R.routes[pk.shortIdx].prof.shadeFrac)) + ' more points of the walk in shade.';
-    h += '<section class="hero-res"><div class="k">' + esc(S.MONTH_NAMES[st.month] && st.wx === 'month' ? S.MONTH_NAMES[st.month] + ', ' + S.fmtTime(st.hour) : 'Today, ' + S.fmtTime(st.hour)) + ' &middot; ' + esc((PEOPLE.filter(function (q) { return q.key === st.age; })[0] || {}).name) + '</div><div class="big">' + title + '</div><p>' + esc(sub) + '</p>' +
-      '<div class="stats"><div class="stat"><small>Walking time</small><b>' + r0(inf.time) + ' min</b></div><div class="stat"><small>In shade</small><b>' + (deg ? 'unknown' : r0(100 * p.shadeFrac) + '%') + '</b></div><div class="stat"><small>Heat strain</small><b>' + (deg ? 'unknown' : s.label) + '</b></div></div>' + (deg ? '<button type="button" class="btn retry" id="btn-retry">Try loading shade data again</button>' : '') +
-      '<div class="hero-act"><button type="button" class="btn light" id="btn-step">Start step by step</button><button type="button" class="btn light ghost2" id="btn-say">Read aloud</button></div></section>' + stepNote();
-    var lang = st.lang, prompts = W.PROMPTS[c.level];
-    h += '<section class="alert ' + c.level + '"><div ' + (lang === 'ar' || lang === 'ur' ? 'dir="rtl" lang="' + lang + '"' : 'lang="' + lang + '"') + '>' + esc(prompts[lang]) + '</div><div class="langs" role="group" aria-label="Language">' +
-      [['en', 'English'], ['ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629'], ['ur', '\u0627\u0631\u062F\u0648'], ['hi', '\u0939\u093F\u0928\u094D\u0926\u0940']].map(function (l) { return '<button type="button" data-lang="' + l[0] + '" aria-pressed="' + (l[0] === lang) + '">' + l[1] + '</button>'; }).join('') + '</div></section>';
-    h += '<section class="card"><h2>Routes (' + R.routes.length + ')</h2><div class="routes">' + R.order.map(function (k) {
-      var q = R.routes[k], f = pk.info[k];
-      return '<button type="button" class="rt" data-route="' + k + '" aria-pressed="' + (k === i) + '"><span class="name">' + esc(rname(k)) + ' ' + routeTags(k) + '</span><span class="time">' + r0(f.time) + ' min</span>' +
-        '<span class="sub">' + r1(q.prof.lenM / 1000) + ' km &middot; ' + r0(100 * q.prof.shadeFrac) + '% shade &middot; longest sunny stretch ' + r0(q.prof.longestSunM) + ' m &middot; ' + q.prof.stops.length + ' rest place' + (q.prof.stops.length === 1 ? '' : 's') + '</span>' +
-        '<span class="bar" title="Shade share"><i style="width:' + r0(100 * q.prof.shadeFrac) + '%"></i></span>' +
-        '<span class="strain"><span>Strain</span><span class="g"><i style="margin-left:' + lvlColorPos(f.strain.score) + '%"></i></span><span class="lvl ' + f.strain.label + '">' + f.strain.label + '</span></span></button>';
-    }).join('') + '</div></section>';
-    h += '<button type="button" class="nexttab" data-tab="details">See directions, best time and reasons</button>';
-    var routesHtml = h; h = '';
-    var legs = legsFor(R, i);
-    h += '<section class="card"><h2>Directions</h2><ol class="steps" id="steps">' + legs.map(function (g, k) {
-      var cls = g.kind === 'rest' ? 'rs' : (g.shade < 0.5 ? 'su' : ''), meta = g.kind === 'rest' ? 'about ' + r0(g.start) + ' m along the walk' : (g.end > g.start ? (g.shade >= 0.5 ? 'mostly in shade' : 'mostly in the sun') : '');
-      return '<li data-leg="' + k + '"><span class="ic ' + cls + '">' + esc(g.ic) + '</span><div><b>' + esc(g.title) + '</b>' + (meta ? '<small>' + meta + '</small>' : '') + '</div><span class="d">' + (g.end > g.start ? r0(g.end - g.start) + ' m' : '') + '</span></li>';
-    }).join('') + '</ol></section>';
-    R.legs = legs;
-    h += whenChart(R, i);
-    h += '<section class="card ptcard"><h2>The same walk for each person</h2><table class="ptable"><thead><tr><th>Person</th><th>Best route</th><th>Time</th><th>Strain</th></tr></thead><tbody>' + R.all.map(function (q) {
-      return '<tr class="' + (q.key === st.age ? 'me' : '') + '"><td><i style="--c:' + q.color + '"></i>' + esc(q.name) + '</td><td>' + (R.demo ? 'Own route' : esc(rname(q.idx))) + '</td><td>' + r0(q.time) + ' min</td><td><b class="lvl ' + q.strain.label + '">' + q.strain.label + '</b></td></tr>';
-    }).join('') + '</tbody></table><p class="note">Same trip, same time, same heat sensitivity. Only how each person gets around changes: pace, steps and rest places.</p></section>';
-    h += '<section class="card why"><h2>Why this route</h2><ul>' + c.reasons.concat(needReasons(R, i)).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p class="note" id="quality">' + qualityText(R) + '</p></section>';
-    $('res-routes').innerHTML = routesHtml; $('res-details').innerHTML = h;
-    var sb = $('sumbar'); sb.hidden = false;
-    sb.innerHTML = '<div class="s"><small>' + esc(rname(i)) + '</small><b>' + r0(inf.time) + '<em>min</em></b></div><div class="s"><small>In shade</small><b>' + (deg ? '?' : r0(100 * p.shadeFrac) + '<em>%</em>') + '</b></div><div class="s"><small>Heat strain</small><b class="lvl ' + (deg ? '' : s.label) + '">' + (deg ? 'unknown' : s.label) + '</b></div><div class="s"><small>' + esc(wxLabel()) + '</small><b>' + r0(R.env.temp) + '<em>&deg;C, feels ' + r0(R.env.hi) + '&deg;</em></b></div>';
-    bindResults();
+    return '<div class="chart">' + svg + '<p class="cap">Lowest strain around <b>' + S.fmtTime(best.h) + '</b> (' + best.label + '). At ' + S.fmtTime(st.hour) + ' it is <b class="lvl ' + now.label + '">' + now.label + '</b> for this route.</p></div>';
   }
   function stepNote() {
     if (!needsStepFree() || st.res.demo) { return ''; }
@@ -376,15 +324,6 @@
     var f = st.data.feats, nb = f.buildings.length, pct = nb ? r0(100 * f.withHeight / nb) : 0;
     return 'Map data near this walk: ' + nb + ' buildings (' + pct + '% have a height in OpenStreetMap; the rest are assumed 12 m), ' + f.trees.length + ' trees, ' + f.refuges.length + ' places to rest or cool down. Missing map data means missing shade or rest places, so treat results as an estimate. OpenStreetMap rarely records steps, so live routes cannot promise step-free.';
   }
-  function bindResults() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-route]'), function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.focus = null; renderResults(); drawMap(); }; });
-    if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
-    $('btn-step').onclick = function () { openStep(0); };
-    $('btn-say').onclick = function () { var R = st.res, c = R.cmp; say(document.querySelector('.hero-res .big').textContent + '. ' + document.querySelector('.hero-res p').textContent + ' ' + W.PROMPTS[c.level].en); };
-    Array.prototype.forEach.call(document.querySelectorAll('.nexttab'), function (b) { b.onclick = function () { showTab(b.getAttribute('data-tab')); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('#steps li'), function (li) { li.onclick = function () { focusLeg(+li.getAttribute('data-leg'), li); }; });
-  }
   function focusLeg(k, li) {
     var R = st.res, g = R.legs[k], r = R.routes[st.sel]; if (!g) { return; }
     Array.prototype.forEach.call(document.querySelectorAll('#steps li'), function (x) { x.classList.toggle('on', x === li); });
@@ -396,11 +335,10 @@
     L.polyline(pts, { color: '#2563eb', weight: 10, opacity: 0.9, lineCap: 'round' }).addTo(G.focus);
     map.fitBounds(L.latLngBounds(pts), { padding: [80, 80], maxZoom: 18, animate: !st.a11y.motion });
   }
-
   // ------------------------------------------------------------------ map
   function initMap() {
-    map = L.map('map', { zoomControl: false, attributionControl: true }).setView([24.4756, 54.3320], 15);
-    L.control.zoom({ position: window.innerWidth <= 860 ? 'topright' : 'bottomright' }).addTo(map);
+    map = L.map('map', { zoomControl: false, attributionControl: true }).setView([24.4539, 54.3773], 13);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     setTiles();
     canvasR = L.canvas({ padding: 0.4 });
     ['shadow', 'trees', 'alt', 'sel', 'focus', 'rest', 'pins'].forEach(function (k) { G[k] = L.layerGroup().addTo(map); });
@@ -424,7 +362,7 @@
   function icon(html, size) { return L.divIcon({ className: '', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }); }
   function drawPins() {
     G.pins.clearLayers();
-    [['from', 'pinA', 'A'], ['to', 'pinB', 'B']].forEach(function (x) {
+    [['from', 'pinA', 'A'], ['to', 'pinB', '\u2691']].forEach(function (x) {
       var pl = st[x[0]]; if (!pl) { return; }
       var ll = (st.mode === 'demo' && pl.node !== undefined && st.res && st.res.pj) ? st.res.pj.inv(W.district().nodes[pl.node].x, W.district().nodes[pl.node].y) : [pl.lat, pl.lon];
       var m = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="' + x[1] + '"><span>' + x[2] + '</span></div>', iconSize: [30, 30], iconAnchor: [15, 30] }), draggable: st.mode !== 'demo', zIndexOffset: 1000, title: x[0] === 'from' ? 'Start (drag to move)' : 'Destination (drag to move)' }).addTo(G.pins);
@@ -483,24 +421,6 @@
     }
     if (st.fit) { st.fit = false; map.fitBounds(bounds, { paddingTopLeft: [40, 70], paddingBottomRight: [40, 120], maxZoom: 18, animate: !st.a11y.motion }); }
   }
-  function onMapClick(ll) {
-    var which = st.picking || (!st.from ? 'from' : (!st.to ? 'to' : null));
-    if (!which) { return; }
-    if (st.mode === 'demo') { toast('The demo district has fixed places. Use the search boxes.'); return; }
-    setPicking(null); setPlace(which, { lat: ll.lat, lon: ll.lng, name: 'Dropped pin' });
-  }
-  function setPicking(w) {
-    st.picking = w; document.body.classList.toggle('picking', !!w);
-    Array.prototype.forEach.call(document.querySelectorAll('.pin'), function (b) { b.classList.toggle('on', b.getAttribute('data-pick') === w); });
-    var h = $('pick-hint'); h.hidden = !w; h.textContent = w ? 'Click the map to set the ' + (w === 'from' ? 'start' : 'destination') + '.' : '';
-  }
-
-  // ------------------------------------------------------------------ places and search
-  function setPlace(which, it) {
-    st[which] = { lat: it.lat, lon: it.lon, name: it.name, node: it.node }; $('in-' + which).value = it.name;
-    if (which === 'from' && !st.to && st.mode === 'live') { map.setView([it.lat, it.lon], Math.max(map.getZoom(), 15)); }
-    plan(); if (!st.from || !st.to) { drawPins(); }
-  }
   function localSuggest(q) {
     q = (q || '').toLowerCase().trim();
     if (st.mode === 'demo') { return W.district().nodes.map(function (n, k) { var ll = W.projector(W.DIST.lat, W.DIST.lon).inv(n.x, n.y); return { name: n.name, lat: ll[0], lon: ll[1], node: k, src: 'Demo' }; }).filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 12); }
@@ -513,86 +433,7 @@
       return local.concat(j.map(function (x) { return { name: String(x.display_name).split(', United Arab Emirates')[0], lat: +x.lat, lon: +x.lon, src: 'Map' }; })).slice(0, 8);
     }, function () { return local; });
   }
-  function bindSearch(which) {
-    var inp = $('in-' + which), ul = $('ls-' + which), items = [], act = -1, t;
-    function show(list) { items = list; act = -1; ul.innerHTML = list.map(function (it, k) { return '<li role="option" data-i="' + k + '">' + esc(it.name) + (it.src ? '<small>' + it.src + '</small>' : '') + '</li>'; }).join(''); ul.hidden = !list.length; inp.setAttribute('aria-expanded', String(!!list.length)); }
-    function choose(it) { if (!it) { return; } ul.hidden = true; setPlace(which, it); inp.blur(); }
-    inp.addEventListener('input', function () { clearTimeout(t); var v = inp.value; show(localSuggest(v)); t = setTimeout(function () { remoteSuggest(v).then(function (l) { if (inp.value === v && document.activeElement === inp) { show(l); } }); }, 300); });
-    inp.addEventListener('focus', function () { inp.select(); show(localSuggest(inp.value === (st[which] || {}).name ? '' : inp.value)); });
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(0, Math.min(items.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1))); Array.prototype.forEach.call(ul.children, function (li, k) { li.setAttribute('aria-selected', String(k === act)); }); }
-      else if (e.key === 'Enter') { e.preventDefault(); choose(items[act >= 0 ? act : 0]); }
-      else if (e.key === 'Escape') { ul.hidden = true; }
-    });
-    ul.addEventListener('mousedown', function (e) { var li = e.target.closest('li'); if (li) { e.preventDefault(); choose(items[+li.getAttribute('data-i')]); } });
-    inp.addEventListener('blur', function () { setTimeout(function () { ul.hidden = true; }, 150); });
-  }
   function findLandmark(name) { return LANDMARKS.filter(function (x) { return x.name === name; })[0]; }
-
-  // ------------------------------------------------------------------ controls
-  function syncControls() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-age]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-age') === st.age)); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-sens]'), function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-sens') === st.sens)); });
-    $('wx-month').setAttribute('aria-pressed', String(st.wx === 'month')); $('wx-live').setAttribute('aria-pressed', String(st.wx === 'live'));
-    $('sel-month').value = st.month; $('sel-month').style.display = st.wx === 'live' ? 'none' : '';
-    $('rng-hour').value = st.hour; $('out-hour').textContent = S.fmtTime(st.hour); $('rng-accept').value = st.accept; $('out-accept').textContent = st.accept + ' min';
-    Array.prototype.forEach.call(document.querySelectorAll('.ex-b'), function (b, k) { b.classList.toggle('on', k === st.ex); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-need]'), function (b) { var k = b.getAttribute('data-need'), on = k === 'vision1' ? st.needs.vision === 1 : (k === 'vision2' ? st.needs.vision === 2 : !!st.needs[k]); b.setAttribute('aria-pressed', String(on)); });
-    $('needsum').textContent = needSummary();
-    saveProfile();
-  }
-  function recompute() { st.ex = -1; syncControls(); if (st.res || st.data || st.mode === 'demo') { compute(); } }
-  function startExample(k, keepProfile) {
-    var e = EXAMPLES[k]; st.ex = keepProfile ? -1 : k; if (!keepProfile) { st.age = e.age; st.sens = e.sens; } st.month = e.month; st.hour = e.hour; st.wx = 'month'; st.wxData = null; st.sel = null;
-    if (!keepProfile) { st.needs = Object.assign({ vision: 0, hearing: false, calm: false, restOften: false, restGap: 0 }, e.needs || {}); applyNeedsToDisplay(); }
-    setPicking(null);
-    if (e.demo) {
-      setMode('demo'); var d = W.district(), pj = W.projector(W.DIST.lat, W.DIST.lon), a = d.id['0,0'], b = d.id['5,4'];
-      [['from', a], ['to', b]].forEach(function (x) { var n = d.nodes[x[1]], ll = pj.inv(n.x, n.y); st[x[0]] = { lat: ll[0], lon: ll[1], name: n.name, node: x[1] }; $('in-' + x[0]).value = n.name; });
-    } else {
-      setMode('live'); var f = findLandmark(e.from), t = findLandmark(e.to);
-      st.from = { lat: f.lat, lon: f.lon, name: f.name }; st.to = { lat: t.lat, lon: t.lon, name: t.name }; $('in-from').value = f.name; $('in-to').value = t.name;
-    }
-    if (!keepProfile) { st.ex = k; } syncControls(); plan();
-  }
-  function saveOffline() {
-    var trips = [['Marina Mall', 'Corniche, Abu Dhabi'], ['Khalidiyah Mall', 'Al Wahda Mall']], msg = $('offline-msg'), b = $('btn-offline'), ok = 0, k = 0;
-    b.disabled = true;
-    function next() {
-      if (k >= trips.length) { b.disabled = false; msg.textContent = ok + ' of ' + trips.length + ' walks saved in this browser.'; return; }
-      var f = findLandmark(trips[k][0]), t = findLandmark(trips[k][1]); msg.textContent = 'Saving walk ' + (k + 1) + ' of ' + trips.length + '...'; k++;
-      liveData(f, t).then(function (raw) { if (!raw.degraded) { var key = [f.lat, f.lon, t.lat, t.lon].map(function (x) { return x.toFixed(4); }).join(','); st.mem[key] = raw; cachePut(key, raw); ok++; } }).catch(function () { /* skip */ }).then(next);
-    }
-    next();
-  }
-  function bindControls() {
-    var mo = $('sel-month'); Object.keys(MONTH_IDX).forEach(function (m) { var o = document.createElement('option'); o.value = m; o.textContent = S.MONTH_NAMES[m]; mo.appendChild(o); });
-    $('btn-offline').onclick = saveOffline;
-    $('examples').innerHTML = EXAMPLES.map(function (e, k) { return '<button type="button" class="ex-b" data-ex="' + k + '"><b>' + esc(e.t) + '</b><span>' + esc(e.s) + '</span></button>'; }).join('');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ex]'), function (b) { b.onclick = function () { startExample(+b.getAttribute('data-ex')); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-age]'), function (b) { b.onclick = function () { var was = MOBILE[st.age]; st.age = b.getAttribute('data-age'); st.sel = null; if (!!MOBILE[st.age] !== !!was && st.mode === 'live') { st.ex = -1; syncControls(); plan(); } else { recompute(); } }; });
-    radioKeys(document.querySelector('.people'), '[data-age]');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-need]'), function (b) { b.onclick = function () {
-      var k = b.getAttribute('data-need'), n = st.needs;
-      if (k === 'vision1') { n.vision = n.vision === 1 ? 0 : 1; } else if (k === 'vision2') { n.vision = n.vision === 2 ? 0 : 2; } else { n[k] = !n[k]; }
-      applyNeedsToDisplay(); recompute();
-    }; });
-    $('btn-health').onclick = function () { openDlg('dlg-health', $('btn-health')); };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-sens]'), function (b) { b.onclick = function () { st.sens = +b.getAttribute('data-sens'); recompute(); }; });
-    mo.onchange = function () { st.month = mo.value; recompute(); };
-    $('rng-hour').oninput = function () { st.hour = +this.value; recompute(); };
-    $('rng-accept').oninput = function () { st.accept = +this.value; recompute(); };
-    $('wx-month').onclick = function () { st.wx = 'month'; recompute(); };
-    $('wx-live').onclick = function () { st.wx = 'live'; st.ex = -1; syncControls(); if (st.from && st.to && st.mode === 'live') { weather(st.to.lat, st.to.lon).then(function (w) { st.wxData = w; compute(); }, function () { st.wx = 'month'; syncControls(); toast('Live weather could not be reached. Using a typical month.'); }); } else { compute(); } };
-    $('btn-swap').onclick = function () { var a = st.from; st.from = st.to; st.to = a; $('in-from').value = st.from ? st.from.name : ''; $('in-to').value = st.to ? st.to.name : ''; plan(); };
-    Array.prototype.forEach.call(document.querySelectorAll('.pin'), function (b) { b.onclick = function () { var w = b.getAttribute('data-pick'); if (st.mode === 'demo') { toast('The demo district has fixed places. Use the search boxes.'); return; } setPicking(st.picking === w ? null : w); if (window.innerWidth <= 860) { $('side').classList.add('low'); } }; });
-    Array.prototype.forEach.call(document.querySelectorAll('.tog'), function (b) { b.onclick = function () { var k = b.getAttribute('data-layer'); st.layers[k] = st.layers[k] ? 0 : 1; b.setAttribute('aria-pressed', String(!!st.layers[k])); drawMap(); }; });
-    $('grab').onclick = function () { $('side').classList.toggle('low'); setTimeout(function () { map.invalidateSize(); }, 300); };
-    bindSearch('from'); bindSearch('to');
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs [data-tab]'), function (b) { b.onclick = function () { showTab(b.getAttribute('data-tab')); }; });
-    radioKeys(document.querySelector('.tabs'), '[data-tab]', true);
-  }
-
   // ------------------------------------------------------------------ needs, accessibility, voice
   var AGE_WORDS = { adult: 'walks easily', older: 'walks slowly', walker: 'uses a cane or walker', wheelchair: 'uses a wheelchair', child: 'a child' };
   function needSummary() {
@@ -638,7 +479,7 @@
     var a = st.a11y, b = document.body;
     b.classList.toggle('t1', a.text === 1); b.classList.toggle('t2', a.text === 2);
     b.classList.toggle('hc', !!a.contrast); b.classList.toggle('rf', !!a.font); b.classList.toggle('rm', !!a.motion); b.classList.toggle('simple', !!a.simple);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (x) { x.setAttribute('aria-pressed', String(+x.getAttribute('data-text') === a.text)); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (x) { x.checked = +x.getAttribute('data-text') === a.text; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-a11y]'), function (x) { x.checked = !!a[x.getAttribute('data-a11y')]; });
     if (map) {
       map.options.zoomAnimation = !a.motion; map.options.fadeAnimation = !a.motion; map.options.markerZoomAnimation = !a.motion;
@@ -679,7 +520,6 @@
     if (!openD) { return; }
     if (e.key === 'Escape') { e.preventDefault(); closeDlg(); return; }
     if (e.key === 'Tab') { var f = focusables(openD); if (!f.length) { return; } var a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
-    if (openD.id === 'dlg-step' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); openStep(st.step + (e.key === 'ArrowRight' ? 1 : -1)); }
   });
   // arrow keys inside radio groups and the tab bar
   function radioKeys(box, sel, tabs) {
@@ -691,21 +531,6 @@
     });
     if (tabs) { Array.prototype.forEach.call(box.querySelectorAll(sel), function (b) { b.setAttribute('aria-controls', 'tab-' + b.getAttribute('data-tab')); }); }
   }
-  function bindA11y() {
-    $('btn-a11y').onclick = function () { openDlg('dlg-a11y', $('btn-a11y')); };
-    $('dlg-back').onclick = closeDlg;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) { b.onclick = closeDlg; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (b) { b.onclick = function () { st.a11y.text = +b.getAttribute('data-text'); delete st.auto.text; applyA11y(); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-a11y]'), function (c) { c.onchange = function () { var k = c.getAttribute('data-a11y'); st.a11y[k] = c.checked; delete st.auto[k]; applyA11y(); if (k === 'voice' && c.checked) { say('Read aloud is on.'); } if (k === 'simple' && st.res) { renderResults(); } }; });
-    $('btn-voicetest').onclick = function () { if (!say('This is how directions will sound. Turn left onto the Corniche, mostly in shade.')) { toast('This browser cannot speak. Try Chrome, Edge or Safari.', { err: true }); } };
-    $('btn-a11y-reset').onclick = function () { st.a11y = { text: 0, contrast: false, font: false, motion: false, simple: false, voice: false, alerts: false }; st.auto = {}; applyA11y(); };
-    $('key-mt').value = keyOf('MAPTILER_KEY'); $('key-ors').value = keyOf('ORS_KEY');
-    $('btn-keys').onclick = function () {
-      try { [['MAPTILER_KEY', 'key-mt'], ['ORS_KEY', 'key-ors']].forEach(function (x) { var v = $(x[1]).value.trim(); if (v) { localStorage.setItem('safeeta-key-' + x[0], v); } else { localStorage.removeItem('safeeta-key-' + x[0]); } }); } catch (e) { /* none */ }
-      setTiles.warned = 0; setTiles(); $('keys-msg').textContent = 'Saved in this browser.'; if (needsStepFree()) { plan(); }
-    };
-  }
-
   // ------------------------------------------------------------------ health document (demo, read on this device)
   var lastFound = null;
   function bindHealth() {
@@ -741,97 +566,330 @@
     st.needs = { vision: m.vision || 0, hearing: !!m.hearing, calm: !!m.calm, restOften: !!m.restOften, restGap: m.restGap || 0 };
     if (m.motion) { st.a11y.motion = true; }
     lastFound = null; $('health-out').innerHTML = '';
-    st.ex = -1; applyNeedsToDisplay(); closeDlg(); showTab('plan');
+    st.ex = -1; applyNeedsToDisplay(); closeDlg();
     toast('Filled in from the document. The document itself was not kept.', { ms: 7000 });
     if (!!MOBILE[st.age] !== wasMob && st.mode === 'live') { plan(); } else { recompute(); }
   }
-
-  // ------------------------------------------------------------------ step by step
-  function bindStep() {
-    $('step-prev').onclick = function () { openStep(st.step - 1); };
-    $('step-next').onclick = function () { openStep(st.step + 1); };
-    $('step-say').onclick = function () { say(stepText(st.res.legs[st.step])); };
+  // ================================================================== screens
+  var TITLES = { home: 'Where do you want to go?', pick: 'Choose a place', route: 'Your route is ready', go: 'On your way', needs: 'What helps you?', about: 'About Darb' };
+  var lastMain = 'home';
+  function go(s) { if (location.hash !== '#' + s) { location.hash = s; } else { show(); } }
+  function show() {
+    var s = (location.hash || '#home').slice(1); if (!TITLES[s]) { s = 'home'; }
+    if ((s === 'route' || s === 'go') && !st.res) { s = st.to ? 'pick' : 'home'; }
+    if (s === 'home' || s === 'route' || s === 'pick') { lastMain = s; }
+    var was = st.screen; st.screen = s;
+    $('stage').setAttribute('data-screen', s); $('h1').textContent = TITLES[s];
+    document.title = 'DARB \u00B7 ' + TITLES[s];
+    $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === s || (a.getAttribute('data-nav') === 'home' && (s === 'pick' || s === 'route' || s === 'go'))); });
+    if (s !== 'pick') { setPicking(null); }
+    if (s === 'pick') { renderPlaces(); }
+    if (s === 'go') { renderGo(); }
+    if (s === 'route' && was === 'go' && 'speechSynthesis' in window) { speechSynthesis.cancel(); }
+    if (s === 'home') { renderHome(); }
+    syncControls();
+    if (map) { setTimeout(function () { map.invalidateSize(); if (st.res && (s === 'route' || s === 'go')) { scheduleDraw(); } }, 60); }
+    if (was && was !== s) { $('h1').focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
+  function finish(tok) { if (tok !== st.token) { return; } busy(false); compute(); if (st.res && (st.screen === 'home' || st.screen === 'pick')) { go('route'); } }
+
+  // ================================================================== home
+  function homePlace() { try { return JSON.parse(localStorage.getItem('darb-home') || 'null'); } catch (e) { return null; } }
+  function renderHome() {
+    var h = homePlace(); $('t-homego-sub').textContent = h ? h.name : 'Set your home first';
+    $('who-line').textContent = needSummary();
+  }
+
+  // speak: browser speech recognition, then find the place
+  function speak() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, t = $('t-speak');
+    if (!SR) { toast('This browser cannot listen. Type the place instead.', { err: true }); st.pickFor = 'to'; go('pick'); setTimeout(function () { $('in-q').focus(); }, 100); return; }
+    var rec = new SR(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 3;
+    t.classList.add('listening'); $('t-speak-sub').textContent = 'Listening. Say a place';
+    if (st.a11y.alerts) { buzz([80]); }
+    rec.onresult = function (e) {
+      var heard = e.results[0][0].transcript.replace(/^(take me to|go to|i want to go to|to)\s+/i, '').trim();
+      toast('You said: \u201C' + heard + '\u201D'); findAndGo(heard);
+    };
+    rec.onerror = function (e) { toast(e.error === 'not-allowed' ? 'Microphone access was blocked. Allow it, or type the place.' : 'I did not catch that. Try again, or type the place.', { err: true }); };
+    rec.onend = function () { t.classList.remove('listening'); $('t-speak-sub').textContent = 'Say where to go'; };
+    try { rec.start(); } catch (e) { rec.onend(); }
+  }
+  function findAndGo(text) {
+    var q = text.toLowerCase(), hit = LANDMARKS.filter(function (x) { var n = x.name.toLowerCase(); return n.indexOf(q) >= 0 || q.indexOf(n.split(',')[0].split(' (')[0]) >= 0; })[0];
+    if (hit) { setPlace('to', hit); return; }
+    remoteSuggest(text).then(function (l) { var r = l.filter(function (x) { return x.src === 'Map'; })[0] || l[0]; if (r) { setPlace('to', r); } else { toast('No place found for \u201C' + text + '\u201D. Pick one from the list.', { err: true }); st.pickFor = 'to'; go('pick'); $('in-q').value = text; renderPlaces(); } });
+  }
+
+  // ================================================================== picking places
+  function setPlace(which, it) {
+    var p = { lat: it.lat, lon: it.lon, name: it.name, node: it.node };
+    if (which === 'home') { try { localStorage.setItem('darb-home', JSON.stringify(p)); } catch (e) { /* none */ } toast('Saved ' + it.name + ' as home.'); st.pickFor = 'to'; renderHome(); renderPlaces(); syncControls(); return; }
+    if (st.mode === 'demo' && p.node === undefined) { setMode('live'); st.data = null; if (which === 'to' && st.from && st.from.node !== undefined) { st.from = null; } }
+    st[which] = p; st.ex = -1;
+    if (which === 'from') { st.pickFor = 'to'; syncControls(); if (st.to) { plan(); } else { renderPlaces(); } return; }
+    ensureFrom().then(plan);
+  }
+  function ensureFrom() {
+    if (st.from) { return Promise.resolve(); }
+    return new Promise(function (res) {
+      var fallback = function (why) { var m = LANDMARKS[1]; st.from = { lat: m.lat, lon: m.lon, name: m.name }; toast(why + ' Starting from ' + m.name + '. You can change it in Pick a place.', { ms: 8000 }); syncControls(); res(); };
+      if (!navigator.geolocation) { fallback('Your location is not available.'); return; }
+      busy(true, 'Finding where you are');
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        busy(false); var la = pos.coords.latitude, lo = pos.coords.longitude;
+        if (haversine(la, lo, 24.45, 54.45) > 70000) { fallback('You seem to be outside Abu Dhabi.'); return; }
+        st.from = { lat: la, lon: lo, name: 'My location' }; syncControls(); res();
+      }, function () { busy(false); fallback('Your location could not be found.'); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    });
+  }
+  function renderPlaces() {
+    var q = $('in-q').value, ul = $('places'), list = localSuggest(q), pf = st.pickFor;
+    var extra = pf === 'from' ? [{ name: 'My location', loc: true, src: 'GPS' }] : [];
+    var hp = homePlace(); if (pf === 'to' && hp && !q) { extra.push({ name: hp.name, lat: hp.lat, lon: hp.lon, src: 'Home' }); }
+    draw(extra.concat(list));
+    clearTimeout(renderPlaces.t);
+    if (q.trim().length >= 3 && st.mode !== 'demo') { renderPlaces.t = setTimeout(function () { remoteSuggest(q).then(function (l) { if ($('in-q').value === q) { draw(extra.concat(l)); } }); }, 350); }
+    function draw(items) {
+      ul.innerHTML = items.map(function (it, k) { return '<li><button type="button" data-pl="' + k + '">' + esc(it.name) + (it.src ? '<small>' + esc(it.src === 'Map' ? 'Map search' : it.src) + '</small>' : '') + '</button></li>'; }).join('') || '<li class="note">No places found.</li>';
+      $$('[data-pl]').forEach(function (b) { b.onclick = function () {
+        var it = items[+b.getAttribute('data-pl')];
+        if (it.loc) { st.from = null; ensureFrom().then(function () { st.pickFor = 'to'; syncControls(); if (st.to) { plan(); } else { renderPlaces(); } }); return; }
+        setPlace(pf, it);
+      }; });
+    }
+  }
+  function setPicking(w) {
+    st.picking = w; document.body.classList.toggle('picking', !!w);
+    var h = $('pick-hint'); h.hidden = !w; h.textContent = w ? 'Tap the map to set ' + (w === 'from' ? 'the starting point' : (w === 'home' ? 'your home' : 'where to go')) : '';
+  }
+  function onMapClick(ll) {
+    if (!st.picking) { return; }
+    if (st.mode === 'demo') { toast('The demo district has fixed places. Pick one from the list.'); return; }
+    var w = st.picking; setPicking(null); setPlace(w, { lat: ll.lat, lon: ll.lng, name: 'Point on the map' });
+  }
+
+  // ================================================================== examples
+  function startExample(k, keepProfile) {
+    var e = EXAMPLES[k]; st.ex = k; st.month = e.month; st.hour = e.hour; st.wx = 'month'; st.wxData = null; st.sel = null;
+    if (!keepProfile) { st.age = e.age; st.sens = e.sens; st.needs = Object.assign({ vision: 0, hearing: false, calm: false, restOften: false, restGap: 0 }, e.needs || {}); applyNeedsToDisplay(); }
+    if (e.demo) {
+      setMode('demo'); var d = W.district(), pj = W.projector(W.DIST.lat, W.DIST.lon), a = d.id['0,0'], b = d.id['5,4'];
+      [['from', a], ['to', b]].forEach(function (x) { var n = d.nodes[x[1]], ll = pj.inv(n.x, n.y); st[x[0]] = { lat: ll[0], lon: ll[1], name: n.name, node: x[1] }; });
+    } else {
+      setMode('live'); var f = findLandmark(e.from), t = findLandmark(e.to);
+      st.from = { lat: f.lat, lon: f.lon, name: f.name }; st.to = { lat: t.lat, lon: t.lon, name: t.name };
+    }
+    syncControls(); plan();
+  }
+
+  // ================================================================== route screen
+  var I = {
+    walk: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFD978" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 2 3 3M11 15l-1-4"/></svg>',
+    shade: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFD978" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0118 0zM12 12v8a2 2 0 01-4 0"/></svg>',
+    stairs: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFD978" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg>',
+    bench: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFD978" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M3 15h18M5 15v5M19 15v5M5 11V6h14v5"/></svg>',
+    heat: '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFD978" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 00-4 0v10.8a4 4 0 104 0z"/></svg>'
+  };
+  function renderResults() {
+    var R = st.res, c = R.cmp, i = st.sel, r = R.routes[i], pk = R.pk, inf = pk.info[i], p = r.prof, s = inf.strain;
+    var short = pk.info[pk.shortIdx], safe = pk.info[pk.safeIdx], deg = !R.demo && st.data && st.data.degraded;
+    var verdict = deg ? 'Shade could not be loaded right now, so these routes are not ranked by shade.' : (c.same ? 'The shortest walk is also the easiest on your body.' : 'Darb picked the route with more shade. ' + (safe.time - short.time < 0.5 ? 'About the same time' : 'It takes ' + r1(safe.time - short.time) + ' min more') + ', and heat strain is ' + c.cut + '% lower.');
+    if (i !== pk.safeIdx) { verdict = 'You chose ' + rname(i).toLowerCase() + '. Darb recommends ' + rname(pk.safeIdx).toLowerCase() + '.'; }
+    var stairs = r.stepFree === true ? 'No stairs' : (MOBILE[st.age] ? 'Stairs not checked' : '');
+    var when = st.wx === 'live' ? 'Today, ' + S.fmtTime(st.hour) : S.MONTH_NAMES[st.month] + ', ' + S.fmtTime(st.hour);
+    var h = '<section class="rc" aria-label="Route summary"><span class="to">' + esc(st.to.name) + '</span>' +
+      '<div class="row">' + I.walk + r0(inf.time) + ' minute walk</div>' +
+      '<div class="row">' + I.shade + (deg ? 'Shade unknown' : (p.shadeFrac >= 0.5 ? 'Mostly shaded, ' : '') + r0(100 * p.shadeFrac) + '% in shade') + '</div>' +
+      (stairs ? '<div class="row">' + I.stairs + stairs + '</div>' : '') +
+      '<div class="row">' + I.bench + p.stops.length + ' place' + (p.stops.length === 1 ? '' : 's') + ' to rest</div>' +
+      '<div class="row">' + I.heat + 'Heat <span class="lvl ' + (deg ? '' : s.label) + '">' + (deg ? '?' : s.label) + '</span></div>' +
+      '<div class="verdict">' + esc(when) + ' &middot; ' + esc(r0(R.env.temp) + '\u00B0C, feels ' + r0(R.env.hi) + '\u00B0') + '<br>' + esc(verdict) + '</div>' +
+      (deg ? '<button type="button" class="btn ghost" id="btn-retry" style="margin-top:12px">Try loading shade again</button>' : '') + '</section>' + stepNote();
+    var lang = st.lang, prompts = W.PROMPTS[c.level];
+    h += '<section class="alert ' + c.level + '"><div ' + (lang === 'ar' || lang === 'ur' ? 'dir="rtl" lang="' + lang + '"' : 'lang="' + lang + '"') + '>' + esc(prompts[lang]) + '</div><div class="langs" role="group" aria-label="Language of the warning">' +
+      [['en', 'English'], ['ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629'], ['ur', '\u0627\u0631\u062F\u0648'], ['hi', '\u0939\u093F\u0928\u094D\u0926\u0940']].map(function (l) { return '<button type="button" data-lang="' + l[0] + '" aria-pressed="' + (l[0] === lang) + '">' + l[1] + '</button>'; }).join('') + '</div></section>';
+    $('route-card').innerHTML = h;
+    $('others').innerHTML = R.order.map(function (k) {
+      var q = R.routes[k], f = pk.info[k];
+      return '<button type="button" class="rt" data-route="' + k + '" aria-pressed="' + (k === i) + '"><span class="nm">' + esc(rname(k)) + '</span><span class="tm">' + r0(f.time) + ' min</span><span class="tags">' + routeTags(k) + '</span><span class="sb">' + r0(100 * q.prof.shadeFrac) + '% shade &middot; ' + q.prof.stops.length + ' rest places &middot; heat ' + f.strain.label.toLowerCase() + '</span></button>';
+    }).join('');
+    if (!$('timechart').hidden) { $('timechart').innerHTML = whenChart(R, i); }
+    var why = '<ul>' + c.reasons.concat(needReasons(R, i)).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    why += '<h3 style="font-size:19px;margin:14px 0 4px">The same walk for other people</h3><table class="ptable"><thead><tr><th>Person</th><th>Time</th><th>Heat</th></tr></thead><tbody>' + R.all.map(function (q) { return '<tr class="' + (q.key === st.age ? 'me' : '') + '"><td>' + esc(q.name) + '</td><td>' + r0(q.time) + ' min</td><td><span class="lvl ' + q.strain.label + '">' + q.strain.label + '</span></td></tr>'; }).join('') + '</tbody></table>';
+    why += '<p class="note">' + qualityText(R) + '</p>';
+    $('why').innerHTML = why;
+    R.legs = legsFor(R, i);
+    if (st.step >= R.legs.length) { st.step = 0; }
+    $$('[data-route]').forEach(function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.step = 0; renderResults(); drawMap(); }; });
+    $$('[data-lang]').forEach(function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); if (st.a11y.voice) { say(W.PROMPTS[st.res.cmp.level][st.lang], st.lang); } }; });
+    if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
+    if (st.screen === 'go') { renderGo(true); }
+  }
+  function routeSpeech() {
+    var R = st.res, i = st.sel, inf = R.pk.info[i], p = R.routes[i].prof;
+    return 'Walk to ' + st.to.name + '. ' + r0(inf.time) + ' minutes, ' + r0(100 * p.shadeFrac) + ' percent in shade, ' + p.stops.length + ' places to rest. Heat on the body is ' + inf.strain.label + '. ' + W.PROMPTS[R.cmp.level].en;
+  }
+  function toggle(btn, panel, fill) { var open = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(open)); $(panel).hidden = !open; if (open && fill) { fill(); } }
+
+  // ================================================================== go screen (step by step)
+  var ARW = { '\u2190': 'M13 21V9H4M9 4L4 9l5 5', '\u2192': 'M11 21V9h9M15 4l5 5-5 5', '\u2191': 'M12 21V4M6 10l6-6 6 6', '\u2196': 'M18 20L7 9M7 17V9h8', '\u2197': 'M6 20L17 9M17 17V9H9', '\u21B0': 'M13 21V9H4M9 4L4 9l5 5', '\u21B1': 'M11 21V9h9M15 4l5 5-5 5', '\u21B6': 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', '\u21BB': 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', '\u25CF': 'M12 21s-7-6-7-12a7 7 0 0114 0c0 6-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z', '\u2691': 'M5 21V4h11l-2 4 2 4H5' };
   function stepText(g) {
     if (!g) { return ''; }
     if (g.kind === 'rest') { return g.title + ', about ' + r0(g.start) + ' metres along the walk. Stop here if you need to.'; }
     var d = g.end > g.start ? ' Walk about ' + r0(g.end - g.start) + ' metres' + (g.shade >= 0.5 ? ', mostly in shade.' : ', mostly in the sun. Keep to the shaded side if you can.') : '';
     return g.title + '.' + d;
   }
-  function openStep(k) {
-    var R = st.res; if (!R || !R.legs || !R.legs.length) { return; }
-    k = Math.max(0, Math.min(R.legs.length - 1, k)); st.step = k;
-    var g = R.legs[k], n = R.legs.length, cls = g.kind === 'rest' ? 'rs' : (g.shade < 0.5 ? 'su' : '');
-    $('step-n').textContent = 'Step ' + (k + 1) + ' of ' + n;
-    $('step-card').innerHTML = '<span class="ic ' + cls + '" aria-hidden="true">' + esc(g.ic) + '</span><b>' + esc(g.title) + '</b>' +
-      (g.end > g.start ? '<span class="dist">' + r0(g.end - g.start) + ' m</span><span class="shade ' + cls + '">' + (g.shade >= 0.5 ? 'Mostly in shade' : 'Mostly in the sun: keep to the shaded side') + '</span>' : (g.kind === 'rest' ? '<span class="shade rs">About ' + r0(g.start) + ' m along the walk</span>' : ''));
-    $('step-prev').disabled = k === 0; $('step-next').disabled = k === n - 1; $('step-next').textContent = k === n - 1 ? 'You have arrived' : 'Next step';
-    if (!openD || openD.id !== 'dlg-step') { openDlg('dlg-step', $('btn-step')); }
-    var li = document.querySelector('#steps li[data-leg="' + k + '"]'); focusLeg(k, li);
-    if (st.a11y.voice) { say(stepText(g)); }
-    if (st.a11y.alerts) { buzz(g.shade < 0.5 ? [200, 100, 200] : [150]); var c = $('step-card'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); }
+  function renderGo(quiet) {
+    var R = st.res; if (!R || !R.legs) { return; }
+    var k = st.step = Math.max(0, Math.min(R.legs.length - 1, st.step)), g = R.legs[k], n = R.legs.length;
+    var path = g.kind === 'rest' ? 'M3 11h18M3 15h18M5 15v5M19 15v5M5 11V6h14v5' : (ARW[g.ic] || ARW['\u2191']);
+    var shCls = g.kind === 'rest' ? 'rest' : (g.shade < 0.5 ? 'sun' : ''), sh = g.kind === 'rest' ? 'Place to rest' : (g.end > g.start ? (g.shade >= 0.5 ? 'Mostly in shade' : 'Mostly in the sun: keep to the shaded side') : '');
+    var sm = g.kind === 'rest' ? 'about ' + r0(g.start) + ' m along the walk' : (g.end > g.start ? 'for ' + r0(g.end - g.start) + ' metres' : (k === n - 1 ? st.to.name : ''));
+    $('go-card').innerHTML = '<div class="arrow"><svg aria-hidden="true" width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#FFC94A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg></div><div class="txt"><div class="n">Step ' + (k + 1) + ' of ' + n + '</div><div class="big">' + esc(g.title) + '</div>' + (sm ? '<div class="sm">' + esc(sm) + '</div>' : '') + (sh ? '<span class="sh ' + shCls + '">' + esc(sh) + '</span>' : '') + '</div>';
+    $('t-prev').disabled = k === 0; $('t-next').querySelector('strong').textContent = k === n - 1 ? 'You have arrived' : 'Next step';
+    focusLeg(k, null);
+    if (!quiet) {
+      if (st.a11y.voice) { say(stepText(g)); }
+      if (st.a11y.alerts) { buzz(g.shade < 0.5 ? [200, 100, 200] : [150]); var c = $('go-card'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); setTimeout(function () { c.classList.remove('pulse'); }, 700); }
+    }
+  }
+  function stepTo(k) { st.step = k; renderGo(); }
+  function nextRest() {
+    var R = st.res, k; for (k = st.step + 1; k < R.legs.length; k++) { if (R.legs[k].kind === 'rest') { stepTo(k); return; } }
+    toast('There is no place to rest further along this route.' + (st.step > 0 ? ' Going back to the last one.' : ''), { err: true });
+    for (k = st.step - 1; k >= 0; k--) { if (R.legs[k].kind === 'rest') { stepTo(k); return; } }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (st.screen !== 'go' || openD || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepTo(st.step + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); stepTo(st.step - 1); }
+  });
+
+  // ================================================================== controls
+  function syncControls() {
+    $$('[data-age]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-age') === st.age)); });
+    $$('[data-sens]').forEach(function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sens') === st.sens)); });
+    $$('[data-need]').forEach(function (c) { var k = c.getAttribute('data-need'); c.checked = k === 'vision1' ? st.needs.vision === 1 : (k === 'vision2' ? st.needs.vision === 2 : !!st.needs[k]); });
+    $('chk-stairs').checked = !!MOBILE[st.age];
+    $('needsum').textContent = needSummary(); $('who-line').textContent = needSummary();
+    $('from-chip').textContent = st.from ? st.from.name : 'My location';
+    $$('[data-for]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-for') === st.pickFor)); });
+    var w = st.wx === 'live' ? 'now' : (st.month === 'Jul' && st.hour === 14 && !st.whenPick ? 'summer' : 'pick');
+    $$('[data-when]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-when') === w)); });
+    $('when-pick').hidden = w !== 'pick';
+    $('sel-month').value = st.month; $('rng-hour').value = Math.max(6, Math.min(19, st.hour)); $('out-hour').textContent = S.fmtTime(st.hour);
+    saveProfile();
+  }
+  function recompute() { syncControls(); if (st.res || st.data || st.mode === 'demo') { if (st.from && st.to) { compute(); } } }
+  function changed(wasMob) { if (!st.from || !st.to) { syncControls(); return; } if (!!MOBILE[st.age] !== wasMob && st.mode === 'live') { syncControls(); plan(); } else { recompute(); } }
+  function setNow() {
+    st.wx = 'live'; st.hour = nowHour(); st.whenPick = false; syncControls();
+    if (st.from && st.to && st.mode === 'live') { weather(st.to.lat, st.to.lon).then(function (w) { st.wxData = w; compute(); }, function () { st.wx = 'month'; syncControls(); toast('Live weather could not be reached. Using a typical month.'); compute(); }); } else { compute(); }
+  }
+  function saveOffline() {
+    var trips = [['Marina Mall', 'Corniche, Abu Dhabi'], ['Khalidiyah Mall', 'Al Wahda Mall']], msg = $('offline-msg'), b = $('btn-offline'), ok = 0, k = 0;
+    b.disabled = true;
+    function next() {
+      if (k >= trips.length) { b.disabled = false; msg.textContent = ok + ' of ' + trips.length + ' walks saved in this browser.'; return; }
+      var f = findLandmark(trips[k][0]), t = findLandmark(trips[k][1]); msg.textContent = 'Saving walk ' + (k + 1) + ' of ' + trips.length + '...'; k++;
+      liveData(f, t).then(function (raw) { if (!raw.degraded) { var key = [f.lat, f.lon, t.lat, t.lon].map(function (x) { return x.toFixed(4); }).join(','); st.mem[key] = raw; cachePut(key, raw); ok++; } }).catch(function () { /* skip */ }).then(next);
+    }
+    next();
   }
 
-  // ------------------------------------------------------------------ pages: evidence and method
-  function pageFromHash() { var h = (location.hash || '#plan').slice(1); return ['plan', 'evidence', 'about'].indexOf(h) >= 0 ? h : 'plan'; }
-  function showPage() {
-    var p = pageFromHash();
-    ['plan', 'evidence', 'about'].forEach(function (k) { $('page-' + k).hidden = k !== p; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-page]'), function (a) { a.classList.toggle('on', a.getAttribute('data-page') === p); });
-    if (p === 'plan' && map) { setTimeout(function () { map.invalidateSize(); }, 50); }
-    if (p === 'evidence') { renderClimate(); renderSurvey(); }
+  // weather strip: current conditions in Abu Dhabi from Open-Meteo
+  var WXC = { 0: 'Clear sky', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers', 95: 'Thunderstorm' };
+  function loadWx() {
+    fetchJSON('https://api.open-meteo.com/v1/forecast?latitude=24.4539&longitude=54.3773&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,uv_index&daily=sunset&timezone=Asia%2FDubai&forecast_days=1', {}, 10000).then(function (j) {
+      var c = j.current, e = S.envFrom(c.temperature_2m, c.relative_humidity_2m), uv = c.uv_index, uvl = uv >= 11 ? 'Extreme' : uv >= 8 ? 'Very high' : uv >= 6 ? 'High' : uv >= 3 ? 'Moderate' : 'Low';
+      $('wx-t').textContent = r0(c.temperature_2m) + '\u00B0C'; $('wx-c').textContent = (WXC[c.weather_code] || 'Now') + ', Abu Dhabi';
+      $('wx-f').textContent = r0(c.apparent_temperature) + '\u00B0C'; $('wx-h').textContent = r0(c.relative_humidity_2m) + '%'; $('wx-w').textContent = r0(c.wind_speed_10m) + ' km/h';
+      $('wx-u').textContent = uvl; $('wx-s').textContent = S.fmtTime ? (j.daily.sunset[0] || '').slice(11) : '';
+      var col = e.hi >= 51 ? '#ff9a8a' : e.hi >= 39 ? '#ffc58a' : e.hi >= 32 ? '#ffe7a3' : '#cdebd5', old = $('wx').querySelector('.heat'); if (old) { old.remove(); }
+      $('wx').insertAdjacentHTML('beforeend', '<span class="heat" style="background:' + col + '">Heat: ' + esc(e.band) + '</span>');
+    }, function () { $('wx-c').textContent = 'Weather not available right now'; });
   }
-  function renderClimate() {
-    var h = ''; Object.keys(MONTH_IDX).forEach(function (m) { var e = S.climate(14, m), pct = Math.min(100, e.hi / 60 * 100); h += '<div class="wrow"><span>' + S.MONTH_NAMES[m] + '</span><div class="wbar"><i style="width:' + pct + '%;background:' + (e.hi >= 51 ? '#c0392b' : (e.hi >= 39 ? '#d9640f' : (e.hi >= 32 ? '#e8a100' : '#2a8a4a'))) + '"></i></div><b>' + r0(e.hi) + '&deg;</b></div>'; });
-    $('climate-body').innerHTML = h + '<p class="note">Bands: 32 and above is extreme caution, 39 and above is danger, 51 and above is extreme danger (US National Weather Service).</p>';
-  }
-  function renderWeights() {
-    var names = { heat: 'Heat on the body', sun: 'Minutes in direct sun', gap: 'Gap between rest places', dur: 'Walk duration' };
-    $('weights').innerHTML = Object.keys(W.WEIGHTS).map(function (k) { return '<div class="wrow"><span>' + names[k] + '</span><div class="wbar"><i style="width:' + W.WEIGHTS[k] * 100 / 0.4 + '%"></i></div><b>' + r0(W.WEIGHTS[k] * 100) + '%</b></div>'; }).join('');
-  }
-  function bindBench() {
+
+  function bindUI() {
+    window.addEventListener('hashchange', show);
+    $('t-speak').onclick = speak;
+    $('t-homego').onclick = function () { var h = homePlace(); if (h) { setPlace('to', h); } else { st.pickFor = 'home'; go('pick'); toast('Choose your home first. Darb will remember it in this browser.'); } };
+    $('t-pick').onclick = function () { st.pickFor = 'to'; };
+    $('in-q').addEventListener('input', renderPlaces);
+    $('in-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = document.querySelector('[data-pl]'); if (b) { b.click(); } } });
+    $('from-chip').onclick = function () { st.pickFor = 'from'; syncControls(); renderPlaces(); $('in-q').focus(); };
+    $$('[data-for]').forEach(function (b) { b.onclick = function () { st.pickFor = b.getAttribute('data-for'); syncControls(); renderPlaces(); }; });
+    $('btn-mappick').onclick = function () { setPicking(st.picking ? null : st.pickFor); if (!st.picking) { return; } $('map').scrollIntoView({ behavior: st.a11y.motion ? 'auto' : 'smooth', block: 'center' }); };
+    $('examples').innerHTML = EXAMPLES.map(function (e, k) { return '<button type="button" class="ex" data-ex="' + k + '"><b>' + esc(e.t) + '</b><span>' + esc(e.s) + '</span></button>'; }).join('');
+    $$('[data-ex]').forEach(function (b) { b.onclick = function () { startExample(+b.getAttribute('data-ex')); }; });
+    // route screen
+    $('t-start').onclick = function () { st.step = 0; go('go'); };
+    $('t-say').onclick = function () { if (!say(routeSpeech())) { toast('This browser cannot speak.', { err: true }); } };
+    $('t-others').onclick = function () { toggle($('t-others'), 'others'); };
+    $('t-time').onclick = function () { toggle($('t-time'), 'timechart', function () { $('timechart').innerHTML = whenChart(st.res, st.sel); }); };
+    $$('[data-when]').forEach(function (b) { b.onclick = function () {
+      var w = b.getAttribute('data-when');
+      if (w === 'now') { setNow(); return; }
+      st.wx = 'month'; st.wxData = null;
+      if (w === 'summer') { st.month = 'Jul'; st.hour = 14; st.whenPick = false; } else { st.whenPick = true; if (st.hour < 6 || st.hour > 19) { st.hour = 14; } }
+      recompute();
+    }; });
+    var mo = $('sel-month'); Object.keys(MONTH_IDX).forEach(function (m) { var o = document.createElement('option'); o.value = m; o.textContent = S.MONTH_NAMES[m]; mo.appendChild(o); });
+    mo.onchange = function () { st.month = mo.value; st.whenPick = true; recompute(); };
+    $('rng-hour').oninput = function () { st.hour = +this.value; st.whenPick = true; recompute(); };
+    $$('.tog').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-layer'); st.layers[k] = st.layers[k] ? 0 : 1; b.setAttribute('aria-pressed', String(!!st.layers[k])); drawMap(); }; });
+    // go screen
+    $('t-next').onclick = function () { if (st.step >= st.res.legs.length - 1) { toast('You have arrived. Well done.'); go('route'); return; } stepTo(st.step + 1); };
+    $('t-prev').onclick = function () { stepTo(st.step - 1); };
+    $('t-again').onclick = function () { if (!say(stepText(st.res.legs[st.step]))) { toast('This browser cannot speak.', { err: true }); } };
+    $('t-rest').onclick = nextRest;
+    $('t-help').onclick = function () { openDlg('dlg-help', $('t-help')); };
+    var cn = $('contact-num'); try { cn.value = localStorage.getItem('darb-contact') || ''; } catch (e) { /* none */ }
+    function contact() { var v = cn.value.replace(/[^0-9+]/g, ''); $('call-contact').href = v ? 'tel:' + v : '#'; $('contact-sub').textContent = v ? v : 'Add their number below'; try { localStorage.setItem('darb-contact', v); } catch (e) { /* none */ } }
+    cn.oninput = contact; contact();
+    $('call-contact').addEventListener('click', function (e) { if ($('call-contact').getAttribute('href') === '#') { e.preventDefault(); cn.focus(); } });
+    // needs screen
+    $$('[data-age]').forEach(function (b) { b.onclick = function () { var was = !!MOBILE[st.age]; st.age = b.getAttribute('data-age'); st.ex = -1; changed(was); }; });
+    radioKeys(document.querySelector('[aria-labelledby=g-move]'), '[data-age]'); radioKeys(document.querySelector('[aria-labelledby=g-heat]'), '[data-sens]');
+    $$('[data-sens]').forEach(function (b) { b.onclick = function () { st.sens = +b.getAttribute('data-sens'); recompute(); }; });
+    $$('[data-need]').forEach(function (c) { c.onchange = function () {
+      var k = c.getAttribute('data-need'), n = st.needs;
+      if (k === 'vision1') { n.vision = c.checked ? 1 : 0; } else if (k === 'vision2') { n.vision = c.checked ? 2 : 0; } else { n[k] = c.checked; }
+      applyNeedsToDisplay(); recompute();
+    }; });
+    $$('[data-a11y]').forEach(function (c) { c.onchange = function () { var k = c.getAttribute('data-a11y'); st.a11y[k] = c.checked; delete st.auto[k]; applyA11y(); if (k === 'voice' && c.checked) { say('Spoken directions are on.'); } if (k === 'alerts' && c.checked) { buzz([120]); } }; });
+    $$('[data-text]').forEach(function (c) { c.onchange = function () { st.a11y.text = c.checked ? +c.getAttribute('data-text') : 0; delete st.auto.text; applyA11y(); }; });
+    $('t-doc').onclick = function () { openDlg('dlg-health', $('t-doc')); };
+    $('t-voicetest').onclick = function () { if (!say('This is how Darb sounds. In 40 metres, turn left at the ramp. The next part is mostly in shade.')) { toast('This browser cannot speak. Try Chrome, Edge or Safari.', { err: true }); } };
+    $('t-done').onclick = function () { go(st.res ? 'route' : (lastMain === 'pick' ? 'pick' : 'home')); };
+    // dialogs
+    $('dlg-back').onclick = closeDlg;
+    $$('[data-close]').forEach(function (b) { b.onclick = closeDlg; });
+    // about
+    $('btn-offline').onclick = saveOffline;
+    $('key-mt').value = keyOf('MAPTILER_KEY'); $('key-ors').value = keyOf('ORS_KEY');
+    $('btn-keys').onclick = function () {
+      try { [['MAPTILER_KEY', 'key-mt'], ['ORS_KEY', 'key-ors']].forEach(function (x) { var v = $(x[1]).value.trim(); if (v) { localStorage.setItem('safeeta-key-' + x[0], v); } else { localStorage.removeItem('safeeta-key-' + x[0]); } }); } catch (e) { /* none */ }
+      setTiles.warned = 0; setTiles(); $('keys-msg').textContent = 'Saved in this browser.'; if (needsStepFree() && st.to) { plan(); }
+    };
     $('btn-bench').onclick = function () {
       var b = $('btn-bench'); b.disabled = true; b.textContent = 'Running...';
       setTimeout(function () {
-        var x = W.walkBench(st.accept), cut = x.shortMean > 0 ? r0((x.shortMean - x.safeMean) / x.shortMean * 100) : 0, hot = x.hotN ? r0((x.hotShort - x.hotSafe) / x.hotShort * 100) : 0;
-        $('bench-body').innerHTML = '<div class="kpis"><div class="kpi"><small>Trips tested</small><b>' + x.n + '</b></div><div class="kpi"><small>Heat strain, shortest to shade-first</small><b>' + r0(x.shortMean) + ' to ' + r0(x.safeMean) + '</b></div><div class="kpi"><small>Cut in heat strain</small><b>' + cut + '%</b></div>' +
-          '<div class="kpi"><small>Extra walking</small><b>+' + r1(x.meanExtra) + ' min</b></div><div class="kpi"><small>More shade</small><b>+' + r0(100 * x.shadeGain) + ' pts</b></div><div class="kpi"><small>Trips with a different route</small><b>' + r0(100 * x.differShare) + '%</b></div></div>' +
-          '<p class="note">' + (x.hotN ? 'On the ' + x.hotN + ' hot, high-sun trips the cut was ' + hot + '% (' + r0(x.hotShort) + ' to ' + r0(x.hotSafe) + '). ' : '') + 'Invented district, real sun, placeholder weights: this tests the method, not Abu Dhabi.</p>';
-        b.disabled = false; b.textContent = 'Run the test bench again';
+        var x = W.walkBench(st.accept), cut = x.shortMean > 0 ? r0((x.shortMean - x.safeMean) / x.shortMean * 100) : 0;
+        $('bench-body').innerHTML = '<div class="kpis"><div class="kpi"><small>Simulated walks</small><b>' + x.n + '</b></div><div class="kpi"><small>Heat strain, shortest to Darb</small><b>' + r0(x.shortMean) + ' to ' + r0(x.safeMean) + '</b></div><div class="kpi"><small>Lower heat strain</small><b>' + cut + '%</b></div>' +
+          '<div class="kpi"><small>Extra walking</small><b>+' + r1(x.meanExtra) + ' min</b></div><div class="kpi"><small>More shade</small><b>+' + r0(100 * x.shadeGain) + ' pts</b></div><div class="kpi"><small>Walks with a different route</small><b>' + r0(100 * x.differShare) + '%</b></div></div><p class="note">Invented district, real sun, placeholder weights: this tests the method, not real people or real streets.</p>';
+        b.disabled = false; b.textContent = 'Run it again';
       }, 30);
     };
   }
-  var SKEY = 'safeeta-walk-survey';
-  function surveyRows() { try { return JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch (e) { return []; } }
-  function renderSurvey() {
-    var rows = surveyRows(); $('survey-n').textContent = rows.length + ' answer' + (rows.length === 1 ? '' : 's');
-    if (!rows.length) { $('survey-out').innerHTML = '<p class="note">No answers yet.</p>'; return; }
-    var qs = [['freq', 'Walks outside'], ['change', 'Changes where or when in summer'], ['extra', 'Extra minutes accepted for shade'], ['who', 'Answering for']], h = '';
-    qs.forEach(function (q) { var c = {}; rows.forEach(function (r) { c[r[q[0]]] = (c[r[q[0]]] || 0) + 1; }); h += '<h3 style="font-size:14px;margin:10px 0 4px">' + q[1] + '</h3>' + Object.keys(c).map(function (k) { return '<div class="mrow"><span>' + esc(k) + '</span><div class="wbar"><i style="width:' + c[k] / rows.length * 100 + '%"></i></div><b>' + c[k] + '</b></div>'; }).join(''); });
-    $('survey-out').innerHTML = h + '<button type="button" class="btn ghost" id="btn-svcopy">Copy answers as CSV</button><span class="note" id="sv-msg"></span>';
-    $('btn-svcopy').onclick = function () { var csv = 'freq,change,extra,who\n' + rows.map(function (r) { return [r.freq, r.change, r.extra, r.who].join(','); }).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(csv) : Promise.reject()).then(function () { $('sv-msg').textContent = ' Copied.'; }, function () { $('sv-msg').textContent = ' Copy blocked here.'; }); };
-  }
-  function bindEvidence() {
-    $('survey-form').onsubmit = function (e) {
-      e.preventDefault(); var f = e.target, row = {}, ok = true;
-      ['freq', 'change', 'extra', 'who'].forEach(function (k) { var c = f.querySelector('input[name=' + k + ']:checked'); if (!c) { ok = false; } else { row[k] = c.value; } });
-      if (!ok) { $('survey-msg').textContent = 'Answer all four questions.'; return; }
-      var rows = surveyRows(); rows.push(row); try { localStorage.setItem(SKEY, JSON.stringify(rows)); } catch (x) { /* storage unavailable */ }
-      f.reset(); $('survey-msg').textContent = 'Added.'; renderSurvey();
-    };
-    var notes = $('iv-notes'); try { notes.value = localStorage.getItem('safeeta-interview') || ''; } catch (e) { /* none */ }
-    notes.oninput = function () { try { localStorage.setItem('safeeta-interview', notes.value); } catch (e) { /* none */ } };
-    $('btn-ivcopy').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(notes.value) : Promise.reject()).then(function () { $('iv-msg').textContent = 'Copied.'; }, function () { $('iv-msg').textContent = 'Copy blocked here.'; }); };
-  }
 
-  // ------------------------------------------------------------------ start
+  // ================================================================== start
   function init() {
-    initMap(); bindControls(); bindEvidence(); bindBench(); renderWeights(); syncControls();
-    window.addEventListener('hashchange', showPage); showPage();
-    if (window.innerWidth <= 860) { $('side').classList.remove('low'); }
-    var had = loadProfile(); loadA11y(); bindA11y(); bindHealth(); bindStep();
-    renderEmpty(); startExample(0, had);
-    window.__safeeta = { st: st, compute: compute, startExample: startExample, health: applyHealth };
+    initMap(); bindUI();
+    var had = loadProfile(); loadA11y(); bindHealth();
+    if (!had) { applyNeedsToDisplay(); }
+    syncControls(); loadWx(); show();
+    window.__darb = { st: st, compute: compute, startExample: startExample, health: applyHealth, setPlace: setPlace };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();

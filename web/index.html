@@ -1,288 +1,207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Safe ETA: walk in the shade</title>
-<meta name="description" content="A walking route planner for Abu Dhabi that follows the sun, building shadows, covered walkways and places to rest, and fits the route to the person walking.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 fill=%27%230b7a75%27/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DARB &middot; the safest walk in the heat</title>
+<meta name="description" content="Darb finds the walk that is safest in the heat, built for People of Determination and everyone who feels the heat first.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2314332F'/%3E%3Cpath d='M12 20s-6-5-6-10a6 6 0 0112 0c0 5-6 10-6 10z' fill='%23FFD978'/%3E%3C/svg%3E">
 </head>
 <body>
-<a class="skip" href="#res-routes" id="skip">Skip to the route and directions</a>
+<a class="skip" href="#right">Skip to the main buttons</a>
 <div class="sr" id="announce" role="status" aria-live="polite"></div>
+<svg class="sadu" aria-hidden="true" width="100%" height="34"><defs><pattern id="s" width="48" height="34" patternUnits="userSpaceOnUse"><rect width="48" height="34" fill="#8E1F1F"/><path d="M0 6H48M0 28H48" stroke="#111" stroke-width="4"/><path d="M12 9l8 8-8 8-8-8Z" fill="#FFF4DC"/><path d="M36 9l10 16H26Z" fill="#111"/></pattern></defs><rect width="100%" height="34" fill="url(#s)"/></svg>
+<div class="frame">
+<svg class="pat" aria-hidden="true" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none;opacity:.17"><defs><pattern id="m" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M28 4l7 17 17 7-17 7-7 17-7-17-17-7 17-7Z M0 0l11 11M56 0L45 11M0 56l11-11M56 56L45 45" fill="none" stroke="#8A5A1E" stroke-width="2"/></pattern></defs><rect width="100%" height="100%" fill="url(#m)"/></svg><svg class="skytop" aria-hidden="true" viewBox="0 0 1440 220" preserveAspectRatio="xMidYMin slice" style="position:absolute;top:0;left:0;width:100%;height:220px;pointer-events:none"><circle cx="1010" cy="80" r="70" fill="#FFD36B" opacity=".35"/><circle cx="1010" cy="80" r="42" fill="#F6B73C" opacity=".8"/><path transform="translate(470 30) scale(1.2)" d="M0 30q0-18 22-18 8-20 34-14 22-6 30 16 28 0 26 16Z" fill="#fff" opacity=".85"/><path transform="translate(760 100) scale(1)" d="M0 30q0-18 22-18 8-20 34-14 22-6 30 16 28 0 26 16Z" fill="#fff" opacity=".85"/><path transform="translate(1090 110) scale(1.4)" d="M0 30q0-18 22-18 8-20 34-14 22-6 30 16 28 0 26 16Z" fill="#fff" opacity=".85"/><path d="M600 70q14-14 28 0q14-14 28 0M690 105q10-10 20 0q10-10 20 0M870 45q10-10 20 0q10-10 20 0" fill="none" stroke="#5A3A1A" stroke-width="3"/></svg><svg class="col" aria-hidden="true" width="112" viewBox="0 0 112 1200" preserveAspectRatio="xMidYMin slice" style="position:absolute;top:0;left:0;height:100%;pointer-events:none"><path d="M14 10l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="28" r="4" fill="#FFF4DC"/><circle cx="14" cy="55" r="4" fill="#111"/><path d="M14 66l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="84" r="4" fill="#FFF4DC"/><circle cx="14" cy="111" r="4" fill="#111"/><path d="M14 122l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="140" r="4" fill="#FFF4DC"/><circle cx="14" cy="167" r="4" fill="#111"/><path d="M14 178l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="196" r="4" fill="#FFF4DC"/><circle cx="14" cy="223" r="4" fill="#111"/><path d="M14 234l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="252" r="4" fill="#FFF4DC"/><circle cx="14" cy="279" r="4" fill="#111"/><path d="M14 290l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="308" r="4" fill="#FFF4DC"/><circle cx="14" cy="335" r="4" fill="#111"/><path d="M14 346l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="364" r="4" fill="#FFF4DC"/><circle cx="14" cy="391" r="4" fill="#111"/><path d="M14 402l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="420" r="4" fill="#FFF4DC"/><circle cx="14" cy="447" r="4" fill="#111"/><path d="M14 458l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="476" r="4" fill="#FFF4DC"/><circle cx="14" cy="503" r="4" fill="#111"/><path d="M14 514l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="532" r="4" fill="#FFF4DC"/><circle cx="14" cy="559" r="4" fill="#111"/><path d="M14 570l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="588" r="4" fill="#FFF4DC"/><circle cx="14" cy="615" r="4" fill="#111"/><path d="M14 626l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="644" r="4" fill="#FFF4DC"/><circle cx="14" cy="671" r="4" fill="#111"/><path d="M14 682l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="700" r="4" fill="#FFF4DC"/><circle cx="14" cy="727" r="4" fill="#111"/><path d="M14 738l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="756" r="4" fill="#FFF4DC"/><circle cx="14" cy="783" r="4" fill="#111"/><path d="M14 794l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="812" r="4" fill="#FFF4DC"/><circle cx="14" cy="839" r="4" fill="#111"/><path d="M14 850l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="868" r="4" fill="#FFF4DC"/><circle cx="14" cy="895" r="4" fill="#111"/><path d="M14 906l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="924" r="4" fill="#FFF4DC"/><circle cx="14" cy="951" r="4" fill="#111"/><path d="M14 962l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="980" r="4" fill="#FFF4DC"/><circle cx="14" cy="1007" r="4" fill="#111"/><path d="M14 1018l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1036" r="4" fill="#FFF4DC"/><circle cx="14" cy="1063" r="4" fill="#111"/><path d="M14 1074l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1092" r="4" fill="#FFF4DC"/><circle cx="14" cy="1119" r="4" fill="#111"/><path d="M14 1130l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1148" r="4" fill="#FFF4DC"/><circle cx="14" cy="1175" r="4" fill="#111"/><path d="M14 1186l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1204" r="4" fill="#FFF4DC"/><circle cx="14" cy="1231" r="4" fill="#111"/><path d="M48 0v70" stroke="#8A5A1E" stroke-width="2"/><path transform="translate(48 70)" d="M-6 0h12l10 14-6 26h-20l-6-26Z M-4 40h8v7h-8Z" fill="#F3B63F" stroke="#7A4A12" stroke-width="2.5"/><path d="M84 0v130" stroke="#8A5A1E" stroke-width="2"/><path transform="translate(84 130)" d="M-6 0h12l10 14-6 26h-20l-6-26Z M-4 40h8v7h-8Z" fill="#F3B63F" stroke="#7A4A12" stroke-width="2.5"/><path d="M34 370v-60q0-34 28-52 28 18 28 52v60Z" fill="#FFF8EA" stroke="#B88A4A" stroke-width="3" opacity=".9"/><path d="M48 370v-52q0-18 14-30 14 12 14 30v52Z" fill="#2A8D97" opacity=".55"/><path d="M34 780v-60q0-34 28-52 28 18 28 52v60Z" fill="#FFF8EA" stroke="#B88A4A" stroke-width="3" opacity=".9"/><path d="M48 780v-52q0-18 14-30 14 12 14 30v52Z" fill="#2A8D97" opacity=".55"/></svg><svg class="col" aria-hidden="true" width="112" viewBox="0 0 112 1200" preserveAspectRatio="xMidYMin slice" style="position:absolute;top:0;right:0;height:100%;transform:scaleX(-1);pointer-events:none"><path d="M14 10l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="28" r="4" fill="#FFF4DC"/><circle cx="14" cy="55" r="4" fill="#111"/><path d="M14 66l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="84" r="4" fill="#FFF4DC"/><circle cx="14" cy="111" r="4" fill="#111"/><path d="M14 122l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="140" r="4" fill="#FFF4DC"/><circle cx="14" cy="167" r="4" fill="#111"/><path d="M14 178l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="196" r="4" fill="#FFF4DC"/><circle cx="14" cy="223" r="4" fill="#111"/><path d="M14 234l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="252" r="4" fill="#FFF4DC"/><circle cx="14" cy="279" r="4" fill="#111"/><path d="M14 290l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="308" r="4" fill="#FFF4DC"/><circle cx="14" cy="335" r="4" fill="#111"/><path d="M14 346l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="364" r="4" fill="#FFF4DC"/><circle cx="14" cy="391" r="4" fill="#111"/><path d="M14 402l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="420" r="4" fill="#FFF4DC"/><circle cx="14" cy="447" r="4" fill="#111"/><path d="M14 458l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="476" r="4" fill="#FFF4DC"/><circle cx="14" cy="503" r="4" fill="#111"/><path d="M14 514l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="532" r="4" fill="#FFF4DC"/><circle cx="14" cy="559" r="4" fill="#111"/><path d="M14 570l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="588" r="4" fill="#FFF4DC"/><circle cx="14" cy="615" r="4" fill="#111"/><path d="M14 626l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="644" r="4" fill="#FFF4DC"/><circle cx="14" cy="671" r="4" fill="#111"/><path d="M14 682l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="700" r="4" fill="#FFF4DC"/><circle cx="14" cy="727" r="4" fill="#111"/><path d="M14 738l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="756" r="4" fill="#FFF4DC"/><circle cx="14" cy="783" r="4" fill="#111"/><path d="M14 794l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="812" r="4" fill="#FFF4DC"/><circle cx="14" cy="839" r="4" fill="#111"/><path d="M14 850l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="868" r="4" fill="#FFF4DC"/><circle cx="14" cy="895" r="4" fill="#111"/><path d="M14 906l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="924" r="4" fill="#FFF4DC"/><circle cx="14" cy="951" r="4" fill="#111"/><path d="M14 962l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="980" r="4" fill="#FFF4DC"/><circle cx="14" cy="1007" r="4" fill="#111"/><path d="M14 1018l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1036" r="4" fill="#FFF4DC"/><circle cx="14" cy="1063" r="4" fill="#111"/><path d="M14 1074l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1092" r="4" fill="#FFF4DC"/><circle cx="14" cy="1119" r="4" fill="#111"/><path d="M14 1130l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1148" r="4" fill="#FFF4DC"/><circle cx="14" cy="1175" r="4" fill="#111"/><path d="M14 1186l14 18-14 18-14-18Z" fill="#8E1F1F"/><circle cx="14" cy="1204" r="4" fill="#FFF4DC"/><circle cx="14" cy="1231" r="4" fill="#111"/><path d="M48 0v70" stroke="#8A5A1E" stroke-width="2"/><path transform="translate(48 70)" d="M-6 0h12l10 14-6 26h-20l-6-26Z M-4 40h8v7h-8Z" fill="#F3B63F" stroke="#7A4A12" stroke-width="2.5"/><path d="M84 0v130" stroke="#8A5A1E" stroke-width="2"/><path transform="translate(84 130)" d="M-6 0h12l10 14-6 26h-20l-6-26Z M-4 40h8v7h-8Z" fill="#F3B63F" stroke="#7A4A12" stroke-width="2.5"/><path d="M34 370v-60q0-34 28-52 28 18 28 52v60Z" fill="#FFF8EA" stroke="#B88A4A" stroke-width="3" opacity=".9"/><path d="M48 370v-52q0-18 14-30 14 12 14 30v52Z" fill="#2A8D97" opacity=".55"/><path d="M34 780v-60q0-34 28-52 28 18 28 52v60Z" fill="#FFF8EA" stroke="#B88A4A" stroke-width="3" opacity=".9"/><path d="M48 780v-52q0-18 14-30 14 12 14 30v52Z" fill="#2A8D97" opacity=".55"/></svg>
 
-<header class="top">
-  <a class="brand" href="#plan" aria-label="Safe ETA, plan a walk">
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0b7a75"/><path d="M16 6.500 24.500 9.600v6.300c0 5-3.500 8.600-8.500 10.100-5-1.500-8.500-5.100-8.500-10.100V9.600z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M16 11.500v5l3.200 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Safe ETA</span>
-  </a>
-  <nav class="nav" aria-label="Pages">
-    <a href="#plan" data-page="plan" class="on">Plan a walk</a>
-    <a href="#evidence" data-page="evidence">Evidence</a>
-    <a href="#about" data-page="about">How it works</a>
+<header class="hdr">
+  <a class="brand" href="#home" aria-label="Darb home"><svg role="img" aria-label="Flag of the United Arab Emirates" width="64" height="32" viewBox="0 0 12 6" class="flag"><path fill="#00732F" d="M0 0H12V2H0Z"/><path fill="#fff" d="M0 2H12V4H0Z"/><path fill="#000" d="M0 4H12V6H0Z"/><path fill="#FF0000" d="M0 0H3V6H0Z"/></svg><strong>DARB <span lang="ar">درب</span></strong></a>
+  <nav class="nav" aria-label="Main">
+    <span class="mode" id="mode-chip" title="Where the map data comes from"><i></i><b id="mode-text">Live map data</b></span>
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#needs" data-nav="needs">My needs</a>
+    <a href="#about" data-nav="about">About</a>
   </nav>
-  <span class="chip-mode" id="mode-chip" title="Where the route and shade data come from"><i></i><b id="mode-text">Live map data</b></span>
-  <button type="button" class="a11y-btn" id="btn-a11y" aria-haspopup="dialog" aria-controls="dlg-a11y"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.500" r="2"/><path d="M4 8.500c2.600.9 5.300 1.300 8 1.300s5.400-.4 8-1.300M12 9.800V15m0 0-3 6m3-6 3 6"/></svg><span>Accessibility</span></button>
 </header>
 
-<!-- ======================= PLAN ======================= -->
-<main id="page-plan" class="page">
-  <div class="app">
-    <aside class="side" id="side" aria-label="Walk planner">
-      <button type="button" class="grab" id="grab" aria-label="Show or hide the planner"><span></span></button>
+<h1 id="h1" tabindex="-1">Where do you want to go?</h1>
 
-      <section class="card form" aria-label="Trip">
-        <div class="where">
-          <div class="dots" aria-hidden="true"><i class="a"></i><b></b><i class="b"></i></div>
-          <div class="inputs">
-            <div class="search"><label class="sr" for="in-from">From</label><input id="in-from" type="search" autocomplete="off" placeholder="From: search a place" role="combobox" aria-expanded="false" aria-controls="ls-from"><button type="button" class="pin" data-pick="from" aria-label="Choose the start on the map" title="Choose on the map"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.100 7-11.500A7 7 0 0 0 5 9.500C5 14.900 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></button><ul id="ls-from" class="sugg" role="listbox" hidden></ul></div>
-            <div class="search"><label class="sr" for="in-to">To</label><input id="in-to" type="search" autocomplete="off" placeholder="To: search a place" role="combobox" aria-expanded="false" aria-controls="ls-to"><button type="button" class="pin" data-pick="to" aria-label="Choose the destination on the map" title="Choose on the map"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.100 7-11.500A7 7 0 0 0 5 9.500C5 14.900 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></button><ul id="ls-to" class="sugg" role="listbox" hidden></ul></div>
-          </div>
-          <button type="button" class="swap" id="btn-swap" aria-label="Swap start and destination" title="Swap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg></button>
-        </div>
-        <p class="hint" id="pick-hint" hidden></p>
-      </section>
-
-      <div class="tabs" role="tablist" aria-label="Planner sections">
-        <button type="button" role="tab" data-tab="plan" aria-selected="true">1 Plan</button>
-        <button type="button" role="tab" data-tab="routes" aria-selected="false">2 Routes</button>
-        <button type="button" role="tab" data-tab="details" aria-selected="false">3 Walk details</button>
+<main class="stage" id="stage" data-screen="home">
+  <div class="left" id="left">
+    <section class="wx" id="wx" aria-label="Weather now in Abu Dhabi">
+      <svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24" fill="#F2A61D" stroke="#F2A61D" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg>
+      <span><strong class="wx-t" id="wx-t">--&deg;C</strong><br><span id="wx-c">Loading weather</span></span>
+      <span class="wx-i">Feels like<br><strong id="wx-f">--</strong></span>
+      <span class="wx-i">Humidity<br><strong id="wx-h">--</strong></span>
+      <span class="wx-i">Wind<br><strong id="wx-w">--</strong></span>
+      <span class="wx-i">UV<br><strong id="wx-u">--</strong></span>
+      <span class="wx-i">Sunset<br><strong id="wx-s">--</strong></span>
+    </section>
+    <div class="mapwrap">
+      <div id="map" role="region" aria-label="Map of the walk. The same route is written out as directions." aria-roledescription="map"></div>
+      <div class="layers" role="group" aria-label="Map layers">
+        <button type="button" class="tog" data-layer="shadow" aria-pressed="true">Shadows</button>
+        <button type="button" class="tog" data-layer="rest" aria-pressed="true">Rest places</button>
+        <button type="button" class="tog" data-layer="alt" aria-pressed="true">Other routes</button>
       </div>
-
-      <div id="tab-plan" class="tabpane">
-      <section class="card" aria-labelledby="h-who">
-        <h2 id="h-who">How do you get around?</h2>
-        <div class="people" role="radiogroup" aria-labelledby="h-who">
-          <button type="button" role="radio" data-age="adult" aria-checked="false"><i style="--c:#2563eb"></i><b>Walk easily</b><span>Adult pace</span></button>
-          <button type="button" role="radio" data-age="older" aria-checked="true"><i style="--c:#0b7a75"></i><b>Walk slowly</b><span>Older adult</span></button>
-          <button type="button" role="radio" data-age="walker" aria-checked="false"><i style="--c:#7c3aed"></i><b>Cane or walker</b><span>Avoid steps, rest often</span></button>
-          <button type="button" role="radio" data-age="wheelchair" aria-checked="false"><i style="--c:#be185d"></i><b>Wheelchair</b><span>Step-free only</span></button>
-          <button type="button" role="radio" data-age="child" aria-checked="false"><i style="--c:#d97706"></i><b>Child</b><span>With an adult</span></button>
-        </div>
-        <div class="row">
-          <span class="lab" id="lab-sens">Heat affects me</span>
-          <div class="seg" role="group" aria-labelledby="lab-sens"><button type="button" data-sens="0" aria-pressed="false">Normally</button><button type="button" data-sens="1" aria-pressed="true">More</button><button type="button" data-sens="2" aria-pressed="false">A lot</button></div>
-        </div>
-        <h3 class="sub-h" id="h-needs">Anything else?</h3>
-        <div class="needs" role="group" aria-labelledby="h-needs">
-          <button type="button" class="need" data-need="vision1" aria-pressed="false">Low vision</button>
-          <button type="button" class="need" data-need="vision2" aria-pressed="false">Blind</button>
-          <button type="button" class="need" data-need="hearing" aria-pressed="false">Deaf or hard of hearing</button>
-          <button type="button" class="need" data-need="calm" aria-pressed="false">Simple, calm route</button>
-          <button type="button" class="need" data-need="restOften" aria-pressed="false">I need to rest often</button>
-        </div>
-        <p class="needsum" id="needsum"></p>
-        <button type="button" class="btn ghost doc-btn" id="btn-health" aria-haspopup="dialog" aria-controls="dlg-health"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>Fill this in from a health document</button>
-      </section>
-
-      <section class="card" aria-label="When">
-        <h2>When?</h2>
-        <div class="row">
-          <div class="seg" role="group" aria-label="Weather source"><button type="button" id="wx-month" aria-pressed="true">Typical month</button><button type="button" id="wx-live" aria-pressed="false">Today's forecast</button></div>
-          <select id="sel-month" aria-label="Month"></select>
-        </div>
-        <label class="slider" for="rng-hour"><span>Time of day</span><output id="out-hour" for="rng-hour"></output></label>
-        <input id="rng-hour" type="range" min="6" max="19" step="1" value="14">
-        <details class="more"><summary>Extra walking time I accept <b id="out-accept">6 min</b></summary>
-          <input id="rng-accept" type="range" min="0" max="20" step="1" value="6" aria-label="Extra walking time accepted">
-          <p class="note">The route will not be longer than this to find more shade.</p>
-        </details>
-      </section>
-
-      <details class="card ex" open><summary>Try an example</summary>
-        <div class="examples" id="examples"></div>
-        <button type="button" class="btn ghost" id="btn-offline">Save the example walks for offline use</button> <span class="note" id="offline-msg"></span>
-      </details>
-
-      </div>
-      <div id="tab-routes" class="tabpane" hidden aria-live="polite"><div id="res-routes"></div></div>
-      <div id="tab-details" class="tabpane" hidden><div id="res-details"></div></div>
-      <p class="credit">Map © OpenStreetMap contributors. Weather by Open-Meteo. Heat and shade are estimates.</p>
-    </aside>
-
-    <section class="mapwrap" aria-label="Map">
-      <div id="map" role="region" aria-label="Map of the walk. The same route is written out in the Directions list." aria-roledescription="map"></div>
+      <div class="legend" aria-hidden="true"><span><i class="sw sh"></i>Shade</span><span><i class="sw su"></i>Sun</span></div>
       <a class="mt-logo" id="mt-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener" hidden><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler logo" width="90" height="22"></a>
-      <div class="layers" role="toolbar" aria-label="Map layers">
-        <button type="button" class="tog" data-layer="shadow" aria-pressed="true"><i style="--c:#1e3a5f"></i>Shadows</button>
-        <button type="button" class="tog" data-layer="rest" aria-pressed="true"><i style="--c:#0b7a75"></i>Rest places</button>
-        <button type="button" class="tog" data-layer="alt" aria-pressed="true"><i style="--c:#94a3b8"></i>Other routes</button>
-        <button type="button" class="tog" data-layer="trees" aria-pressed="false"><i style="--c:#3f9b5a"></i>Trees</button>
+      <div class="busy" id="busy" hidden><span class="spin" aria-hidden="true"></span><span id="busy-text">Finding the safest walk</span></div>
+      <div class="pickhint" id="pick-hint" hidden></div>
+    </div>
+  </div>
+
+  <div class="right" id="right" tabindex="-1">
+    <!-- HOME -->
+    <section class="screen" id="s-home" aria-label="Home">
+      <button type="button" class="tile gold" id="t-speak"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3"/></svg></span><span class="tx"><strong>Speak</strong><span id="t-speak-sub">Say where to go</span></span></button>
+      <button type="button" class="tile " id="t-homego"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg></span><span class="tx"><strong>Go home</strong><span id="t-homego-sub">Set your home first</span></span></button>
+      <a href="#pick" class="tile " id="t-pick"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6-7-12a7 7 0 0114 0c0 6-7 12-7 12zM12 7v4M10 9h4"/></svg></span><span class="tx"><strong>Pick a place</strong><span id="t-pick-sub">Choose where to go</span></span></a>
+      <a href="#needs" class="tile " id="t-needs"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20C-3 11 6-1 12 7c6-8 15 4 0 13z"/></svg></span><span class="tx"><strong>My needs</strong><span id="t-needs-sub">Ramps, shade, sound</span></span></a>
+      <p class="who" id="who-line"></p>
+    </section>
+
+    <!-- PICK -->
+    <section class="screen" id="s-pick" aria-label="Choose a place">
+      <div class="from-row"><span class="lbl">From</span><button type="button" class="chip" id="from-chip">My location</button></div>
+      <label class="search"><span class="sr">Search for a place</span><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="text" id="in-q" placeholder="Type a place" autocomplete="off" spellcheck="false" aria-controls="places"></label>
+      <div class="pick-for" role="group" aria-label="What are you choosing?"><button type="button" data-for="to" aria-pressed="true">Where to</button><button type="button" data-for="from" aria-pressed="false">Starting point</button><button type="button" data-for="home" aria-pressed="false">My home</button></div>
+      <ul class="places" id="places" role="listbox" aria-label="Places"></ul>
+      <button type="button" class="linkbtn" id="btn-mappick">Or tap the map to choose</button>
+      <h2 class="sub">Example walks</h2>
+      <div class="examples" id="examples"></div>
+    </section>
+
+    <!-- ROUTE -->
+    <section class="screen" id="s-route" aria-label="Your route">
+      <div id="route-card"></div>
+      <div class="when" role="group" aria-label="When are you walking?">
+        <button type="button" data-when="now" aria-pressed="true">Now</button>
+        <button type="button" data-when="summer" aria-pressed="false">Summer, 2 pm</button>
+        <button type="button" data-when="pick" aria-pressed="false">Choose</button>
       </div>
-      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-      <div class="busy" id="busy" hidden><span></span><b id="busy-text">Finding routes and shade</b></div>
-      <div class="sumbar" id="sumbar" hidden></div>
-      <div class="legend" aria-label="Legend"><span><i class="l sh"></i>Shaded</span><span><i class="l su"></i>In the sun</span><span><i class="l sr"></i>Shortest</span></div>
+      <div class="when-pick" id="when-pick" hidden>
+        <label>Month <select id="sel-month"></select></label>
+        <label class="hr">Time <input type="range" id="rng-hour" min="6" max="19" step="1"><output id="out-hour"></output></label>
+      </div>
+      <button type="button" class="tile gold" id="t-start"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg></span><span class="tx"><strong>Start</strong><span id="t-start-sub">Step-by-step directions</span></span></button>
+      <button type="button" class="tile " id="t-say"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></span><span class="tx"><strong>Read aloud</strong><span id="t-say-sub">Hear this route</span></span></button>
+      <button type="button" class="tile " id="t-others" aria-expanded="false" aria-controls="others"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="tx"><strong>Other routes</strong><span id="t-others-sub">Compare the options</span></span></button>
+      <div id="others" hidden></div>
+      <button type="button" class="tile " id="t-time" aria-expanded="false" aria-controls="timechart"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 3M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg></span><span class="tx"><strong>Best time to go</strong><span id="t-time-sub">Heat through the day</span></span></button>
+      <div id="timechart" hidden></div>
+      <a href="#pick" class="tile " id="t-change"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5l-7 7 7 7M3 12h18"/></svg></span><span class="tx"><strong>Change place</strong><span id="t-change-sub">Choose again</span></span></a>
+      <details class="more"><summary>Why this route</summary><div id="why"></div></details>
+    </section>
+
+    <!-- GO -->
+    <section class="screen" id="s-go" aria-label="On your way">
+      <div class="go-btns">
+        <button type="button" class="tile gold" id="t-next"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l7 7-7 7M21 12H3"/></svg></span><span class="tx"><strong>Next step</strong><span id="t-next-sub">Go to the next direction</span></span></button>
+        <button type="button" class="tile " id="t-prev"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5l-7 7 7 7M3 12h18"/></svg></span><span class="tx"><strong>Back</strong><span id="t-prev-sub">The last direction</span></span></button>
+        <button type="button" class="tile " id="t-again"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 108-8H6M9 1L6 4l3 3"/></svg></span><span class="tx"><strong>Say again</strong><span id="t-again-sub">Repeat the direction</span></span></button>
+        <button type="button" class="tile " id="t-rest"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M3 15h18M5 15v5M19 15v5M5 11V6h14v5"/></svg></span><span class="tx"><strong>Rest</strong><span id="t-rest-sub">Find the next place to rest</span></span></button>
+        <button type="button" class="tile red" id="t-help"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4c-9 3-19-7-16-16z"/></svg></span><span class="tx"><strong>Get help</strong><span id="t-help-sub">Call someone</span></span></button>
+      </div>
     </section>
   </div>
-</main>
 
-<!-- ======================= EVIDENCE ======================= -->
-<main id="page-evidence" class="page doc" hidden>
-  <header class="dochead">
-    <p class="eyebrow">Evidence</p>
-    <h1>Is the problem already here?</h1>
-    <p class="lede">What the team measured itself: a test of the model on a made-up district, interviews with people who walk in the heat, and a short survey.</p>
-  </header>
-  <div class="docgrid">
-    <article class="card" id="ev-climate">
-      <h2>Heat index at 2 pm, typical month</h2>
-      <p class="note">The profile the planner uses when "Typical month" is chosen. These are modelled values, not measurements.</p>
-      <div id="climate-body"></div>
-    </article>
-    <article class="card" id="ev-bench">
-      <h2>Test bench</h2>
-      <p class="note">Runs random trips across a made-up district, six months, three times of day, an adult and a heat-sensitive older adult, using the extra time set in the planner. The sun is real; the buildings are invented.</p>
-      <button type="button" class="btn" id="btn-bench">Run the test bench</button>
-      <div id="bench-body"></div>
-    </article>
-    <article class="card" id="ev-interview">
-      <h2>Interview notes</h2>
-      <p class="note">Talk to one older person or someone who walks outside in Abu Dhabi, for example a relative. Ask permission, do not write their name, and write what they actually said.</p>
-      <ol class="plain">
-        <li>When do you walk outside in summer, and how far?</li>
-        <li>Which streets or routes do you avoid, and why?</li>
-        <li>Has the heat ever made you turn back or feel unwell?</li>
-        <li>What helps most: shade, benches, cool indoor stops, a cooler time of day?</li>
-        <li>Would you follow an app's route if it took 5 more minutes? 10?</li>
-        <li>What do apps ignore that matters to you (steps, kerbs, crossings)?</li>
-      </ol>
-      <label class="sr" for="iv-notes">Notes and quotes</label>
-      <textarea id="iv-notes" rows="6" placeholder="Write real answers only."></textarea>
-      <div class="row"><button type="button" class="btn ghost" id="btn-ivcopy">Copy notes</button><span class="note" id="iv-msg"></span></div>
-    </article>
-    <article class="card wide" id="ev-survey">
-      <h2>Walking survey <span class="tagc" id="survey-n">0 answers</span></h2>
-      <p class="note">Ask 10 or more people. Answers are saved only in this browser. Copy the table to keep it.</p>
-      <div class="survey">
-        <form id="survey-form" novalidate>
-          <fieldset><legend>How often do you walk outside for errands, prayer or exercise?</legend>
-            <label><input type="radio" name="freq" value="rarely"> Rarely</label><label><input type="radio" name="freq" value="weekly"> Weekly</label><label><input type="radio" name="freq" value="most"> Most days</label><label><input type="radio" name="freq" value="daily"> Daily</label>
-          </fieldset>
-          <fieldset><legend>In summer, do you change where or when you walk because of the heat?</legend>
-            <label><input type="radio" name="change" value="never"> Never</label><label><input type="radio" name="change" value="sometimes"> Sometimes</label><label><input type="radio" name="change" value="often"> Often</label><label><input type="radio" name="change" value="stop"> I stop walking</label>
-          </fieldset>
-          <fieldset><legend>How much longer would you walk to stay in shade?</legend>
-            <label><input type="radio" name="extra" value="0"> None</label><label><input type="radio" name="extra" value="5"> 5 minutes</label><label><input type="radio" name="extra" value="10"> 10 minutes</label><label><input type="radio" name="extra" value="15"> 15 minutes</label>
-          </fieldset>
-          <fieldset><legend>Who are you answering for?</legend>
-            <label><input type="radio" name="who" value="adult"> Adult</label><label><input type="radio" name="who" value="older"> Older adult</label><label><input type="radio" name="who" value="mobility"> Someone with reduced mobility</label><label><input type="radio" name="who" value="child"> Child</label>
-          </fieldset>
-          <div class="row"><button type="submit" class="btn">Add answer</button><span class="note" id="survey-msg"></span></div>
-        </form>
-        <div id="survey-out"></div>
-      </div>
-    </article>
-  </div>
-</main>
+  <!-- GO: big instruction (full width, above map) -->
+  <section class="go-card" id="go-card" aria-live="assertive"></section>
 
-<!-- ======================= ABOUT ======================= -->
-<main id="page-about" class="page doc" hidden>
-  <header class="dochead">
-    <p class="eyebrow">How it works</p>
-    <h1>Navigation optimises time.<br>It ignores the body.</h1>
-    <p class="lede">Every map app finds the shortest walk. In Abu Dhabi's summer the shortest walk can be the one in full sun. Safe ETA picks a slightly longer route that fits the person walking.</p>
-  </header>
-  <div class="docgrid">
-    <article class="card">
-      <h2>The steps</h2>
-      <ol class="flow">
-        <li><b>Find real walking routes</b><span>Several candidates from OpenStreetMap: the shortest, its alternatives, and routes bent to each side.</span></li>
-        <li><b>Place the sun</b><span>Sun height and direction for the date and time, from an astronomical formula (NOAA).</span></li>
-        <li><b>Map the shade</b><span>Building shadows (from OpenStreetMap heights), trees, covered walkways. Where height is missing, 12 m is assumed.</span></li>
-        <li><b>Read the weather</b><span>Temperature and humidity become a heat index (US National Weather Service formula). Open sun adds to it.</span></li>
-        <li><b>Fit the person</b><span>How they get around, how heat affects them, how often they rest, and what they need from the screen: step-free routes, fewer turns, spoken or visual guidance.</span></li>
-        <li><b>Choose and explain</b><span>The lowest heat strain within the extra minutes the person accepts, with the reasons in plain words.</span></li>
-      </ol>
-    </article>
-    <article class="card">
-      <h2>Strain weights</h2>
-      <div id="weights"></div>
-      <p class="note">These weights are placeholders to be tuned with interviews and clinical advice, which the team does not have yet.</p>
-    </article>
-    <article class="card">
-      <h2>Data sources</h2>
-      <table class="tbl"><tbody>
-        <tr><th>Walking routes</th><td>OpenStreetMap, via routing.openstreetmap.de (foot profile)</td></tr>
-        <tr><th>Buildings, trees, benches</th><td>OpenStreetMap, via the Overpass API</td></tr>
-        <tr><th>Weather</th><td>Open-Meteo forecast, or a typical monthly profile</td></tr>
-        <tr><th>Sun position</th><td>NOAA solar algorithm, computed in the browser</td></tr>
-        <tr><th>Place search</th><td>Nominatim and a short list of landmarks</td></tr>
-        <tr><th>Map tiles</th><td>MapTiler when a key is set, otherwise OpenStreetMap</td></tr>
-        <tr><th>Wheelchair routes</th><td>openrouteservice wheelchair profile, when a key is set</td></tr>
-        <tr><th>Health documents</th><td>Read on the device (PDF via pdf.js). Never uploaded</td></tr>
-      </tbody></table>
-    </article>
-    <article class="card">
-      <h2>What it does not do yet</h2>
-      <ul class="plain">
-        <li><b>Guaranteed step-free routes everywhere.</b> Wheelchair routes use openrouteservice, which relies on OpenStreetMap kerb and step data. Abu Dhabi has little of it, so routes can be wrong. The demo district can promise step-free.</li>
-        <li><b>Live turn-by-turn navigation.</b> Step-by-step mode reads the walk aloud, but it does not follow your GPS yet.</li>
-        <li><b>Real identity and records.</b> UAE Pass and People of Determination card links are the next stage. The health document reader is a demo with fictional files.</li>
-        <li><b>Tuned numbers.</b> Pace, heat sensitivity and the weights are placeholders.</li>
-        <li><b>Prompts in Arabic, Urdu and Hindi.</b> Machine drafts. A native speaker needs to check them.</li>
-      </ul>
-    </article>
-    <article class="card">
-      <h2>Built for every walker</h2>
-      <ul class="plain">
-        <li><b>Needs, not diagnoses.</b> The planner asks what you need. A health document only fills in suggestions you confirm.</li>
-        <li><b>Seeing.</b> Large text, high contrast map, easy-to-read font, read aloud, screen reader labels, full keyboard use.</li>
-        <li><b>Hearing.</b> Every alert is written and can vibrate. Nothing depends on sound.</li>
-        <li><b>Moving.</b> Step-free routes, slower pace, rest places closer together.</li>
-        <li><b>Thinking and senses.</b> Simple mode, fewer turns, one step at a time, no animation, nothing flashes.</li>
-      </ul>
-    </article>
-    <article class="card wide">
-      <h2>Questions to expect</h2>
-      <details><summary>Isn't this just a maps app?</summary><p>Maps find the fastest route. This one chooses a route and a time of day for a body, and says why.</p></details>
-      <details><summary>Where is your real data?</summary><p>The routes, buildings and weather are real and public. The strain weights are placeholders. The evidence page shows what the team measured itself.</p></details>
-      <details><summary>What if OpenStreetMap is missing a building?</summary><p>Then shade is underestimated for that stretch, and the app shows how many buildings it found and how many had a height. Treat results as an estimate.</p></details>
-      <details><summary>Why one problem and not every disability?</summary><p>The problem is one: heat-dangerous walking for the people whose bodies handle heat worst. The engine is the same for everyone; only the pace, heat sensitivity, rest gaps, steps and turns change.</p></details>
-      <details><summary>Why don't you ask for a diagnosis?</summary><p>Two people with the same condition can need different routes. We ask what you need. The document reader only suggests answers, runs on the device, and keeps nothing but what you confirm.</p></details>
-      <details><summary>Why not UAE Pass?</summary><p>UAE Pass needs a licensed company and an approval process. It is the next step: identity from UAE Pass, then, with consent, needs from a People of Determination card.</p></details>
-    </article>
-  </div>
-</main>
-
-<!-- ======================= DIALOGS ======================= -->
-<div class="dlg-back" id="dlg-back" hidden></div>
-<section class="dlg" id="dlg-a11y" role="dialog" aria-modal="true" aria-labelledby="a11y-title" hidden>
-  <header class="dlg-h"><h2 id="a11y-title">Accessibility and settings</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></header>
-  <div class="dlg-b">
-    <p class="note" style="margin-top:0">These change how the app looks and talks. Your choices are saved in this browser only.</p>
-    <fieldset class="opt"><legend>Text size</legend><div class="seg big" role="group" aria-label="Text size"><button type="button" data-text="0" aria-pressed="true">Standard</button><button type="button" data-text="1" aria-pressed="false">Large</button><button type="button" data-text="2" aria-pressed="false">Extra large</button></div></fieldset>
-    <div class="sw-list">
-      <label class="sw"><input type="checkbox" data-a11y="contrast"><span><b>High contrast</b><small>Black text, strong borders, a high-contrast map</small></span></label>
-      <label class="sw"><input type="checkbox" data-a11y="font"><span><b>Easy-to-read font</b><small>Atkinson Hyperlegible, made for low vision</small></span></label>
-      <label class="sw"><input type="checkbox" data-a11y="motion"><span><b>Reduce motion</b><small>No animation or moving map</small></span></label>
-      <label class="sw"><input type="checkbox" data-a11y="simple"><span><b>Simple mode</b><small>Fewer options, plain words, bigger buttons</small></span></label>
-      <label class="sw"><input type="checkbox" data-a11y="voice"><span><b>Read aloud</b><small>Speaks the result and each step of the walk</small></span></label>
-      <label class="sw"><input type="checkbox" data-a11y="alerts"><span><b>Visual and vibration alerts</b><small>For each new step, without sound</small></span></label>
+  <!-- NEEDS -->
+  <section class="screen full" id="s-needs" aria-label="What helps you">
+    <p class="lead">Tell Darb what you need. It changes the route and how the app looks and talks. Nothing here asks about your health.</p>
+    <h2 class="grp" id="g-move">How do you get around?</h2>
+    <div class="grid" role="radiogroup" aria-labelledby="g-move">
+      <button type="button" class="opt" role="radio" data-age="adult"><span class="dot"></span>Walk easily</button>
+      <button type="button" class="opt" role="radio" data-age="older"><span class="dot"></span>Walk slowly</button>
+      <button type="button" class="opt" role="radio" data-age="walker"><span class="dot"></span>Cane or walker</button>
+      <button type="button" class="opt" role="radio" data-age="wheelchair"><span class="dot"></span>Wheelchair</button>
+      <button type="button" class="opt" role="radio" data-age="child"><span class="dot"></span>Child, with an adult</button>
     </div>
-    <button type="button" class="btn ghost" id="btn-voicetest">Test the voice</button>
-    <details class="keys"><summary>Map and routing keys</summary>
-      <p class="note">Keys pasted here stay in this browser. To use them for everyone, put them in <code>web/config.js</code>.</p>
-      <label class="fld"><span>MapTiler key (map)</span><input type="text" id="key-mt" autocomplete="off" spellcheck="false"></label>
-      <label class="fld"><span>openrouteservice key (wheelchair routes)</span><input type="text" id="key-ors" autocomplete="off" spellcheck="false"></label>
-      <div class="row"><button type="button" class="btn" id="btn-keys">Save keys</button><span class="note" id="keys-msg"></span></div>
-    </details>
-    <button type="button" class="btn ghost" id="btn-a11y-reset">Reset to standard</button>
-  </div>
-</section>
+    <h2 class="grp" id="g-heat">How does heat affect you?</h2>
+    <div class="grid three" role="radiogroup" aria-labelledby="g-heat">
+      <button type="button" class="opt" role="radio" data-sens="0"><span class="dot"></span>Normally</button>
+      <button type="button" class="opt" role="radio" data-sens="1"><span class="dot"></span>More than most</button>
+      <button type="button" class="opt" role="radio" data-sens="2"><span class="dot"></span>A lot</button>
+    </div>
+    <h2 class="grp">What else helps you?</h2>
+    <div class="grid">
+      <label class="chk"><input type="checkbox" data-need="restOften">Rest places close together</label>
+      <label class="chk"><input type="checkbox" data-need="calm">Simple route, fewer turns</label>
+      <label class="chk"><input type="checkbox" data-need="vision1">Low vision</label>
+      <label class="chk"><input type="checkbox" data-need="vision2">Blind</label>
+      <label class="chk"><input type="checkbox" data-need="hearing">Deaf or hard of hearing</label>
+      <label class="chk locked"><input type="checkbox" id="chk-stairs" disabled><span>No stairs<small id="stairs-note">Turns on for a wheelchair, cane or walker</small></span></label>
+    </div>
+    <h2 class="grp">How should Darb look and talk?</h2>
+    <div class="grid">
+      <label class="chk"><input type="checkbox" data-a11y="voice">Spoken directions</label>
+      <label class="chk"><input type="checkbox" data-a11y="alerts">Vibration alerts</label>
+      <label class="chk"><input type="checkbox" data-text="1">Bigger text</label>
+      <label class="chk"><input type="checkbox" data-text="2">Biggest text</label>
+      <label class="chk"><input type="checkbox" data-a11y="contrast">High contrast</label>
+      <label class="chk"><input type="checkbox" data-a11y="font">Easy-to-read letters</label>
+      <label class="chk"><input type="checkbox" data-a11y="simple">Fewer buttons</label>
+      <label class="chk"><input type="checkbox" data-a11y="motion">No moving parts</label>
+    </div>
+    <p class="needsum" id="needsum"></p>
+    <div class="row2">
+      <button type="button" class="tile " id="t-doc" aria-haspopup="dialog"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M12 12v6M9 15h6"/></svg></span><span class="tx"><strong>Use a health document</strong><span id="t-doc-sub">Fill this in for me</span></span></button>
+      <button type="button" class="tile " id="t-voicetest"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></span><span class="tx"><strong>Test the voice</strong><span id="t-voicetest-sub">Hear a sample</span></span></button>
+    </div>
+    <button type="button" class="tile gold wide" id="t-done"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></span><span class="tx"><strong>Done</strong><span id="t-done-sub">Save and go back</span></span></button>
+  </section>
 
+  <!-- ABOUT -->
+  <section class="screen full doc" id="s-about" aria-label="About Darb">
+    <div class="card dark">
+      <h2>Walking in Abu Dhabi isn&rsquo;t built for everyone, and the heat makes it dangerous.</h2>
+      <p>Map apps send you the fastest way. Darb finds the walk that is easiest on your body: more shade, places to rest, no stairs when you need it, and directions you can see, hear or feel.</p>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>How Darb works</h3><ol class="steps4">
+        <li><b>Finds real routes</b> from OpenStreetMap.</li>
+        <li><b>Works out the shade</b> from the sun&rsquo;s position and the buildings, trees and covered walkways along each route.</li>
+        <li><b>Fits you</b>: how you move, how heat affects you, how often you rest, what you need from the screen.</li>
+        <li><b>Picks the easiest walk</b> for heat, sun, rest gaps and time.</li>
+      </ol></div>
+      <div class="card"><h3>What is real and what is estimated</h3><ul class="plain">
+        <li><b>Real:</b> the map, streets, routes, buildings, trees, benches and the live weather (OpenStreetMap, Open-Meteo).</li>
+        <li><b>Calculated:</b> the sun&rsquo;s position and the shade on each part of the route.</li>
+        <li><b>Estimated:</b> building heights that are missing from the map, walking speeds and the heat strain score.</li>
+        <li><b>Not yet:</b> stairs and kerbs are rarely mapped in Abu Dhabi, so &ldquo;no stairs&rdquo; is only guaranteed in the demo district or with wheelchair routing.</li>
+      </ul></div>
+    </div>
+    <div class="card"><h3>Test bench</h3><p>Runs 504 simulated walks in an invented district with the real sun, comparing the shortest route with the route Darb picks. It tests the method, not real people.</p>
+      <button type="button" class="btn" id="btn-bench">Run the test bench</button><div id="bench-body"></div></div>
+    <div class="cols">
+      <div class="card"><h3>Before a demo</h3><p>Save the example walks while online, so they still work if the map data is slow.</p><button type="button" class="btn" id="btn-offline">Save the example walks</button> <span class="note" id="offline-msg"></span></div>
+      <div class="card"><h3>Map and routing keys</h3><p class="note">Keys pasted here stay in this browser. To use them for everyone, put them in <code>web/config.js</code>.</p>
+        <label class="fld">MapTiler key (map)<input type="text" id="key-mt" autocomplete="off" spellcheck="false"></label>
+        <label class="fld">openrouteservice key (wheelchair routes)<input type="text" id="key-ors" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="btn" id="btn-keys">Save keys</button> <span class="note" id="keys-msg"></span></div>
+    </div>
+    <div class="card"><h3>Data sources</h3><p class="note">Map, routes, buildings and places &copy; OpenStreetMap contributors. Walking routes: OSRM (FOSSGIS). Wheelchair routes: openrouteservice. Weather: Open-Meteo. Sun position: NOAA formula. Heat index: US National Weather Service formula. Health-document reading happens on your device; the sample documents are fictional.</p></div>
+  </section>
+</main>
+</div>
+<svg aria-hidden="true" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMax slice" class="skyline"><circle cx="620" cy="260" r="150" fill="#FBF8EE"/><rect x="0" y="309" width="49" height="291" fill="#CDB274"/><rect x="9.8" y="295" width="29.4" height="14" fill="#CDB274"/><rect x="62" y="339" width="72" height="261" fill="#CDB274"/><rect x="76.4" y="325" width="43.199999999999996" height="14" fill="#CDB274"/><rect x="138" y="457" width="72" height="143" fill="#CDB274"/><rect x="152.4" y="443" width="43.199999999999996" height="14" fill="#CDB274"/><rect x="227" y="319" width="50" height="281" fill="#CDB274"/><rect x="237.0" y="305" width="30.0" height="14" fill="#CDB274"/><rect x="250.0" y="275" width="4" height="30" fill="#CDB274"/><rect x="294" y="320" width="68" height="280" fill="#CDB274"/><rect x="307.6" y="306" width="40.8" height="14" fill="#CDB274"/><rect x="326.0" y="276" width="4" height="30" fill="#CDB274"/><rect x="384" y="401" width="43" height="199" fill="#CDB274"/><rect x="392.6" y="387" width="25.8" height="14" fill="#CDB274"/><rect x="445" y="457" width="58" height="143" fill="#CDB274"/><rect x="456.6" y="443" width="34.8" height="14" fill="#CDB274"/><rect x="507" y="309" width="44" height="291" fill="#CDB274"/><rect x="515.8" y="295" width="26.4" height="14" fill="#CDB274"/><rect x="527.0" y="265" width="4" height="30" fill="#CDB274"/><rect x="553" y="339" width="51" height="261" fill="#CDB274"/><rect x="563.2" y="325" width="30.599999999999998" height="14" fill="#CDB274"/><rect x="618" y="351" width="79" height="249" fill="#CDB274"/><rect x="633.8" y="337" width="47.4" height="14" fill="#CDB274"/><rect x="655.5" y="307" width="4" height="30" fill="#CDB274"/><rect x="717" y="426" width="62" height="174" fill="#CDB274"/><rect x="729.4" y="412" width="37.199999999999996" height="14" fill="#CDB274"/><rect x="784" y="426" width="36" height="174" fill="#CDB274"/><rect x="791.2" y="412" width="21.599999999999998" height="14" fill="#CDB274"/><rect x="800.0" y="382" width="4" height="30" fill="#CDB274"/><rect x="830" y="349" width="77" height="251" fill="#CDB274"/><rect x="845.4" y="335" width="46.199999999999996" height="14" fill="#CDB274"/><rect x="918" y="331" width="60" height="269" fill="#CDB274"/><rect x="930.0" y="317" width="36.0" height="14" fill="#CDB274"/><rect x="998" y="324" width="56" height="276" fill="#CDB274"/><rect x="1009.2" y="310" width="33.6" height="14" fill="#CDB274"/><rect x="1074" y="374" width="48" height="226" fill="#CDB274"/><rect x="1083.6" y="360" width="28.799999999999997" height="14" fill="#CDB274"/><rect x="1124" y="305" width="51" height="295" fill="#CDB274"/><rect x="1134.2" y="291" width="30.599999999999998" height="14" fill="#CDB274"/><rect x="1182" y="377" width="78" height="223" fill="#CDB274"/><rect x="1197.6" y="363" width="46.8" height="14" fill="#CDB274"/><rect x="1280" y="434" width="70" height="166" fill="#CDB274"/><rect x="1294.0" y="420" width="42.0" height="14" fill="#CDB274"/><rect x="1358" y="314" width="74" height="286" fill="#CDB274"/><rect x="1372.8" y="300" width="44.4" height="14" fill="#CDB274"/><rect x="1393.0" y="270" width="4" height="30" fill="#CDB274"/><rect x="1437" y="337" width="38" height="263" fill="#CDB274"/><rect x="1444.6" y="323" width="22.8" height="14" fill="#CDB274"/><rect x="682" y="470" width="116" height="130" fill="#8F7A45"/><rect x="682" y="470" width="46.400000000000006" height="130" fill="#A38D55"/><rect x="694" y="390" width="92" height="210" fill="#8F7A45"/><rect x="694" y="390" width="36.800000000000004" height="210" fill="#A38D55"/><rect x="704" y="310" width="74" height="290" fill="#8F7A45"/><rect x="704" y="310" width="29.6" height="290" fill="#A38D55"/><rect x="712" y="235" width="56" height="365" fill="#8F7A45"/><rect x="712" y="235" width="22.400000000000002" height="365" fill="#A38D55"/><rect x="720" y="170" width="42" height="430" fill="#8F7A45"/><rect x="720" y="170" width="16.8" height="430" fill="#A38D55"/><rect x="727" y="115" width="28" height="485" fill="#8F7A45"/><rect x="727" y="115" width="11.200000000000001" height="485" fill="#A38D55"/><rect x="733" y="70" width="16" height="530" fill="#8F7A45"/><rect x="733" y="70" width="6.4" height="530" fill="#A38D55"/><path d="M737 70L741 0L745 70Z" fill="#8F7A45"/><path d="M1090 600V150" stroke="#8F7A45" stroke-width="9"/><path d="M1094 185C1215 260 1240 430 1200 600H1094Z" fill="#8F7A45"/><path d="M1086 210L1040 600H1086Z" fill="#A38D55"/><path d="M1140 240h52" stroke="#8F7A45" stroke-width="6"/><ellipse cx="1196" cy="237" rx="30" ry="8" fill="#8F7A45"/><rect x="0" y="496" width="39" height="104" fill="#7A6A40"/><rect x="7.800000000000001" y="482" width="23.4" height="14" fill="#7A6A40"/><rect x="54" y="538" width="43" height="62" fill="#7A6A40"/><rect x="62.6" y="524" width="25.8" height="14" fill="#7A6A40"/><rect x="73.5" y="494" width="4" height="30" fill="#7A6A40"/><rect x="112" y="525" width="89" height="75" fill="#7A6A40"/><rect x="129.8" y="511" width="53.4" height="14" fill="#7A6A40"/><rect x="154.5" y="481" width="4" height="30" fill="#7A6A40"/><rect x="222" y="535" width="82" height="65" fill="#7A6A40"/><rect x="238.4" y="521" width="49.199999999999996" height="14" fill="#7A6A40"/><rect x="261.0" y="491" width="4" height="30" fill="#7A6A40"/><rect x="324" y="470" width="55" height="130" fill="#7A6A40"/><rect x="335.0" y="456" width="33.0" height="14" fill="#7A6A40"/><rect x="389" y="510" width="66" height="90" fill="#7A6A40"/><rect x="402.2" y="496" width="39.6" height="14" fill="#7A6A40"/><rect x="466" y="531" width="34" height="69" fill="#7A6A40"/><rect x="472.8" y="517" width="20.4" height="14" fill="#7A6A40"/><rect x="481.0" y="487" width="4" height="30" fill="#7A6A40"/><rect x="519" y="515" width="36" height="85" fill="#7A6A40"/><rect x="526.2" y="501" width="21.599999999999998" height="14" fill="#7A6A40"/><rect x="566" y="507" width="73" height="93" fill="#7A6A40"/><rect x="580.6" y="493" width="43.8" height="14" fill="#7A6A40"/><rect x="600.5" y="463" width="4" height="30" fill="#7A6A40"/><rect x="642" y="497" width="89" height="103" fill="#7A6A40"/><rect x="659.8" y="483" width="53.4" height="14" fill="#7A6A40"/><rect x="684.5" y="453" width="4" height="30" fill="#7A6A40"/><rect x="737" y="492" width="89" height="108" fill="#7A6A40"/><rect x="754.8" y="478" width="53.4" height="14" fill="#7A6A40"/><rect x="779.5" y="448" width="4" height="30" fill="#7A6A40"/><rect x="844" y="458" width="58" height="142" fill="#7A6A40"/><rect x="855.6" y="444" width="34.8" height="14" fill="#7A6A40"/><rect x="921" y="461" width="40" height="139" fill="#7A6A40"/><rect x="929.0" y="447" width="24.0" height="14" fill="#7A6A40"/><rect x="979" y="485" width="51" height="115" fill="#7A6A40"/><rect x="989.2" y="471" width="30.599999999999998" height="14" fill="#7A6A40"/><rect x="1039" y="485" width="53" height="115" fill="#7A6A40"/><rect x="1049.6" y="471" width="31.799999999999997" height="14" fill="#7A6A40"/><rect x="1110" y="470" width="53" height="130" fill="#7A6A40"/><rect x="1120.6" y="456" width="31.799999999999997" height="14" fill="#7A6A40"/><rect x="1134.5" y="426" width="4" height="30" fill="#7A6A40"/><rect x="1178" y="500" width="71" height="100" fill="#7A6A40"/><rect x="1192.2" y="486" width="42.6" height="14" fill="#7A6A40"/><rect x="1211.5" y="456" width="4" height="30" fill="#7A6A40"/><rect x="1270" y="460" width="71" height="140" fill="#7A6A40"/><rect x="1284.2" y="446" width="42.6" height="14" fill="#7A6A40"/><rect x="1303.5" y="416" width="4" height="30" fill="#7A6A40"/><rect x="1363" y="498" width="74" height="102" fill="#7A6A40"/><rect x="1377.8" y="484" width="44.4" height="14" fill="#7A6A40"/><rect x="1398.0" y="454" width="4" height="30" fill="#7A6A40"/><rect x="180" y="480" width="400" height="120" fill="#54482A"/><path d="M206.0 482C189.5 450 221.0 444.0 230 427.5C239.0 444.0 270.5 450 254.0 482Z" fill="#54482A"/><rect x="228" y="409.5" width="4" height="20" fill="#54482A"/><path d="M261.4 482C238.3 438 282.4 429.6 295 406.5C307.6 429.6 351.7 438 328.6 482Z" fill="#54482A"/><rect x="293" y="388.5" width="4" height="20" fill="#54482A"/><path d="M325.6 482C288.2 412 359.6 398.4 380 361.0C400.4 398.4 471.8 412 434.4 482Z" fill="#54482A"/><rect x="378" y="343.0" width="4" height="20" fill="#54482A"/><path d="M431.4 482C408.3 438 452.4 429.6 465 406.5C477.6 429.6 521.7 438 498.6 482Z" fill="#54482A"/><rect x="463" y="388.5" width="4" height="20" fill="#54482A"/><path d="M506.0 482C489.5 450 521.0 444.0 530 427.5C539.0 444.0 570.5 450 554.0 482Z" fill="#54482A"/><rect x="528" y="409.5" width="4" height="20" fill="#54482A"/><rect x="161" y="330" width="18" height="270" fill="#54482A"/><rect x="152" y="440" width="36" height="8" fill="#54482A"/><rect x="155" y="385" width="30" height="8" fill="#54482A"/><rect x="157" y="330" width="26" height="8" fill="#54482A"/><path d="M161 332Q158 305 170 290Q182 305 179 332Z" fill="#54482A"/><rect x="168" y="268" width="4" height="24" fill="#54482A"/><rect x="581" y="330" width="18" height="270" fill="#54482A"/><rect x="572" y="440" width="36" height="8" fill="#54482A"/><rect x="575" y="385" width="30" height="8" fill="#54482A"/><rect x="577" y="330" width="26" height="8" fill="#54482A"/><path d="M581 332Q578 305 590 290Q602 305 599 332Z" fill="#54482A"/><rect x="588" y="268" width="4" height="24" fill="#54482A"/><path d="M200 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M240 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M280 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M320 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M360 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M400 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M440 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M480 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><path d="M520 570v-35q12-24 24 0v35Z" fill="#8F7A45"/><rect x="0" y="570" width="1440" height="30" fill="#241D0C"/><path d="M1240 600V420h30v-18h170v198ZM0 600V505h60v30h50v65Z" fill="#241D0C"/><rect x="1300" y="350" width="5" height="75" fill="#241D0C"/><rect x="1345" y="350" width="5" height="75" fill="#241D0C"/><rect x="1640" y="350" width="5" height="75" fill="#241D0C"/><path d="M110 530H1240" stroke="#241D0C" stroke-width="6"/><path d="M120 530v40M156 530v40M192 530v40M228 530v40M264 530v40M300 530v40M336 530v40M372 530v40M408 530v40M444 530v40M480 530v40M516 530v40M552 530v40M588 530v40M624 530v40M660 530v40M696 530v40M732 530v40M768 530v40M804 530v40M840 530v40M876 530v40M912 530v40M948 530v40M984 530v40M1020 530v40M1056 530v40M1092 530v40M1128 530v40M1164 530v40M1200 530v40M1236 530v40" stroke="#241D0C" stroke-width="4"/><path d="M905 590V215" stroke="#554A2C" stroke-width="9"/><circle cx="905" cy="212" r="9" fill="#554A2C"/><path d="M880 590h50v10h-50Z" fill="#554A2C"/><path d="M906 225c50 -18 90 18 150 0v34c-60 18 -100 -18 -150 0Z" fill="#6E7A45"/><path d="M906 259c50 -18 90 18 150 0v34c-60 18 -100 -18 -150 0Z" fill="#F3E6C0"/><path d="M906 293c50 -18 90 18 150 0v34c-60 18 -100 -18 -150 0Z" fill="#3D331A"/><path d="M906 225c14-5 26-7 40-5v102c-14-2-26 0-40 5Z" fill="#A45A35"/></svg>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- DIALOGS -->
+<div class="dlg-back" id="dlg-back" hidden></div>
 <section class="dlg" id="dlg-health" role="dialog" aria-modal="true" aria-labelledby="health-title" hidden>
   <header class="dlg-h"><h2 id="health-title">Fill in from a health document</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></header>
   <div class="dlg-b">
-    <div class="privacy"><b>Your document stays on this device.</b> It is read here, nothing is uploaded or saved, and you choose what to use. Only the needs you confirm are used, and only for this visit.</div>
-    <p class="note"><b>Demo:</b> use one of the fictional sample documents below, or your own made-up one. Do not use real medical records.</p>
-    <label class="drop" id="drop"><input type="file" id="health-file" accept=".pdf,.txt,.md,.json,application/pdf,text/plain,application/json"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><b>Choose a file</b><span>or drop it here. PDF, TXT or JSON</span></label>
-    <h3 class="sub-h">Or try a fictional sample</h3>
+    <div class="privacy"><b>Your document stays on this device.</b> It is read here, nothing is uploaded or saved, and you choose what to use.</div>
+    <p class="note"><b>Demo:</b> use a fictional sample below, or your own made-up one. Do not use real medical records.</p>
+    <label class="drop" id="drop"><input type="file" id="health-file" accept=".pdf,.txt,.md,.json,application/pdf,text/plain,application/json"><b>Choose a file</b><span>or drop it here. PDF, TXT or JSON</span></label>
     <div class="samples">
       <button type="button" class="sample" data-sample="samples/sample-a-wheelchair.pdf"><b>Sample A</b><span>Wheelchair user</span></button>
       <button type="button" class="sample" data-sample="samples/sample-b-older-adult.pdf"><b>Sample B</b><span>Older adult, heart condition</span></button>
@@ -292,18 +211,14 @@
     <div id="health-out" aria-live="polite"></div>
   </div>
 </section>
-
-<section class="dlg step-dlg" id="dlg-step" role="dialog" aria-modal="true" aria-labelledby="step-title" hidden>
-  <header class="dlg-h"><h2 id="step-title">Step by step</h2><button type="button" class="x" data-close aria-label="Close step by step">&times;</button></header>
+<section class="dlg" id="dlg-help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+  <header class="dlg-h"><h2 id="help-title">Get help</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></header>
   <div class="dlg-b">
-    <p class="step-n" id="step-n"></p>
-    <div class="step-card" id="step-card" aria-live="assertive"></div>
-    <div class="step-nav">
-      <button type="button" class="btn ghost" id="step-prev">Back</button>
-      <button type="button" class="btn ghost" id="step-say">Say it again</button>
-      <button type="button" class="btn" id="step-next">Next step</button>
-    </div>
-    <p class="note">Use the arrow keys or the buttons. Nothing moves on its own.</p>
+    <a class="tile red" href="tel:998"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4c-9 3-19-7-16-16z"/></svg></span><span class="tx"><strong>Ambulance 998</strong><span>If someone feels very unwell</span></span></a>
+    <a class="tile" href="tel:999"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4c-9 3-19-7-16-16z"/></svg></span><span class="tx"><strong>Police 999</strong><span>Emergency</span></span></a>
+    <a class="tile" id="call-contact" href="#"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4c-9 3-19-7-16-16z"/></svg></span><span class="tx"><strong id="contact-name">Someone you trust</strong><span id="contact-sub">Add their number below</span></span></a>
+    <label class="fld">Trusted person&rsquo;s phone number<input type="tel" id="contact-num" autocomplete="tel" inputmode="tel"></label>
+    <p class="note">The number stays in this browser only.</p>
   </div>
 </section>
 
