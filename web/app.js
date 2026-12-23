@@ -1,11 +1,12 @@
 /* DARB, the safest walk in the heat. Runs in the browser: routes, buildings and weather come straight from public services. */
 (function () {
   'use strict';
-  var S = window.SafeETA, W = window.SafeWalk, L = window.L;
+  var S = window.SafeETA, W = window.SafeWalk, ST = window.DarbStreets, L = window.L;
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var r0 = function (x) { return Math.round(x); };
+  var fmtH = function (h) { h = Math.round(h); return ((h + 11) % 12 + 1) + (h >= 12 ? ' pm' : ' am'); };
   var r1 = function (x) { return Math.round(x * 10) / 10; };
   var MONTH_IDX = { Jan: 0, Mar: 2, May: 4, Jul: 6, Oct: 9, Dec: 11 };
   var PEOPLE = [{ key: 'adult', name: 'Walks easily', color: '#2563eb' }, { key: 'older', name: 'Walks slowly', color: '#0b7a75' }, { key: 'walker', name: 'Cane or walker', color: '#7c3aed' }, { key: 'wheelchair', name: 'Wheelchair', color: '#be185d' }, { key: 'child', name: 'Child', color: '#d97706' }];
@@ -13,16 +14,17 @@
   var CFG = window.SAFE_ETA_CONFIG || {};
   function keyOf(k) { try { var v = localStorage.getItem('safeeta-key-' + k); if (v) { return v; } } catch (e) { /* none */ } return CFG[k] || ''; }
   var LANDMARKS = [
-    ['Corniche, Abu Dhabi', 24.4756, 54.3320], ['Marina Mall', 24.4760, 54.3226], ['Qasr Al Hosn', 24.4823, 54.3549], ['Al Bateen', 24.4540, 54.3350], ['Khalidiyah Mall', 24.4690, 54.3540],
-    ['Al Wahda Mall', 24.4690, 54.3727], ['Al Maryah Island (The Galleria)', 24.5017, 54.3883], ['Al Reem Island', 24.4995, 54.4050], ['Louvre Abu Dhabi', 24.5336, 54.3985],
-    ['NYU Abu Dhabi', 24.5232, 54.4350], ['Zayed Sports City', 24.4170, 54.4530], ['Sheikh Zayed Grand Mosque', 24.4128, 54.4749], ['Khalifa City', 24.4180, 54.5700],
-    ['Al Raha Mall', 24.4528, 54.5917], ['Yas Mall', 24.4885, 54.6075], ['Masdar City', 24.4297, 54.6159], ['MBZUAI, Masdar City', 24.4331, 54.6143]
+    ['Lake Park, Corniche', 24.4928, 54.3566], ['Ansari Medical Centre', 24.4852, 54.3561], ['World Trade Center Mall', 24.4874, 54.3573], ['Qasr Al Hosn', 24.4823, 54.3553], ['NMC Specialty Hospital', 24.4838, 54.3611],
+    ['Al Wahda Mall', 24.4708, 54.3723], ['Mosque near Al Wahda Mall', 24.4666, 54.3772], ['Main Bus Terminal', 24.4706, 54.3767], ['Khalidiyah Mall', 24.4699, 54.3518], ['Abu Dhabi Mall', 24.4961, 54.3832], ['Corniche Hospital', 24.5014, 54.3697],
+    ['Marina Mall', 24.4756, 54.3223], ['Corniche, west end', 24.4756, 54.3320], ['Al Maryah Island (The Galleria)', 24.5017, 54.3883], ['Louvre Abu Dhabi', 24.5336, 54.3985],
+    ['NYU Abu Dhabi', 24.5232, 54.4350], ['Sheikh Zayed Grand Mosque', 24.4128, 54.4749], ['Yas Mall', 24.4885, 54.6075], ['Masdar City', 24.4297, 54.6159], ['MBZUAI, Masdar City', 24.4331, 54.6143],
+    ['Al Bateen', 24.4540, 54.3350], ['Al Reem Island', 24.4995, 54.4050], ['Zayed Sports City', 24.4170, 54.4530], ['Khalifa City', 24.4180, 54.5700], ['Al Raha Mall', 24.4528, 54.5917]
   ].map(function (a) { return { name: a[0], lat: a[1], lon: a[2], src: 'Landmark' }; });
   var EXAMPLES = [
-    { t: 'Fatima, walks slowly', s: 'July, 2 pm: Marina Mall to the Corniche', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Jul', hour: 14 },
-    { t: 'Wheelchair user', s: 'October, 4 pm: no stairs, heat counts a lot', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'wheelchair', sens: 2, month: 'Oct', hour: 16 },
-    { t: 'Low vision, simple route', s: 'May, 10 am: fewer turns, spoken directions', from: 'Khalidiyah Mall', to: 'Al Wahda Mall', age: 'adult', sens: 1, month: 'May', hour: 10, needs: { vision: 1, calm: true } },
-    { t: 'The same walk in winter', s: 'December, 2 pm: Marina Mall to the Corniche', from: 'Marina Mall', to: 'Corniche, Abu Dhabi', age: 'older', sens: 1, month: 'Dec', hour: 14 },
+    { t: 'Fatima, walks slowly', s: 'July, 2 pm: from the clinic to Lake Park', from: 'Ansari Medical Centre', to: 'Lake Park, Corniche', age: 'older', sens: 1, month: 'Jul', hour: 14 },
+    { t: 'Wheelchair user', s: 'October, 10 am: Al Wahda Mall to the mosque', from: 'Al Wahda Mall', to: 'Mosque near Al Wahda Mall', age: 'wheelchair', sens: 2, month: 'Oct', hour: 10 },
+    { t: 'Low vision, simple route', s: 'May, 3 pm: fewer turns, spoken directions', from: 'Al Wahda Mall', to: 'Mosque near Al Wahda Mall', age: 'adult', sens: 1, month: 'May', hour: 15, needs: { vision: 1, calm: true } },
+    { t: 'Fatima\u2019s walk in winter', s: 'December, 2 pm: from the clinic to Lake Park', from: 'Ansari Medical Centre', to: 'Lake Park, Corniche', age: 'older', sens: 1, month: 'Dec', hour: 14 },
     { t: 'Demo district (works offline)', s: 'Invented streets with stairs, real sun', demo: true, age: 'wheelchair', sens: 1, month: 'Jul', hour: 14 }
   ];
   function nowHour() { var d = new Date(Date.now() + 4 * 3600000); return d.getUTCHours(); }
@@ -82,33 +84,16 @@
     function first(ps) { return new Promise(function (res, rej) { var n = ps.length, msg = ''; ps.forEach(function (p) { p.then(res, function (e) { msg = msg || e.message; n--; if (n === 0) { rej(new Error(msg)); } }); }); }); }
     return first(OVP.map(one)).catch(function () { return sleep(2500).then(function () { return first(OVP.map(one)); }); });
   }
-  function num(v) { var m = /^\s*([0-9]+(?:\.[0-9]+)?)/.exec(v || ''); return m ? parseFloat(m[1]) : null; }
-  function features(bb) {
-    var b = '(' + bb.join(',') + ')';
-    var q = '[out:json][timeout:60];(way["building"]' + b + ';way["covered"="yes"]' + b + ';way["tunnel"="building_passage"]' + b + ';way["highway"]["covered"]' + b + ';way["building:part"]' + b +
-      ';node["natural"="tree"]' + b + ';way["natural"="tree_row"]' + b + ';node["amenity"~"^(bench|shelter|cafe|restaurant|fast_food|drinking_water|library|place_of_worship)$"]' + b +
-      ';node["shop"~"^(mall|supermarket|convenience)$"]' + b + ';way["shop"="mall"]' + b + ';way["leisure"="park"]' + b + ';);out geom tags;';
-    return overpass(q).then(function (j) {
-      var bld = [], cov = [], trees = [], ref = [], withH = 0;
-      (j.elements || []).forEach(function (el) {
-        var t = el.tags || {}, pts = el.geometry ? el.geometry.map(function (p) { return [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lon * 1e5) / 1e5]; }) : null;
-        if (el.type === 'way' && pts && pts.length > 1) {
-          if (t.building || t['building:part']) {
-            var h = num(t.height); if (h === null && num(t['building:levels'])) { h = num(t['building:levels']) * 3.2; }
-            var real = h !== null; if (real) { withH++; }
-            if (pts.length >= 4) { bld.push({ h: Math.round((real ? h : 12) * 10) / 10, p: pts.slice(0, -1) }); }
-            if (t.shop === 'mall') { ref.push({ lat: pts[0][0], lon: pts[0][1], type: 'mall' }); }
-          } else if (t.covered === 'yes' || t.tunnel === 'building_passage') { cov.push(pts); }
-          else if (t.natural === 'tree_row') { pts.forEach(function (p) { trees.push(p); }); }
-          else if (t.leisure === 'park') { ref.push({ lat: pts[0][0], lon: pts[0][1], type: 'park' }); }
-        } else if (el.type === 'node') {
-          var la = Math.round(el.lat * 1e5) / 1e5, lo = Math.round(el.lon * 1e5) / 1e5;
-          if (t.natural === 'tree') { trees.push([la, lo]); }
-          else { var kind = t.amenity || t.shop || 'place'; ref.push({ lat: la, lon: lo, type: kind === 'bench' ? 'bench' : (kind === 'shelter' ? 'shelter' : (kind === 'drinking_water' ? 'water' : 'cool')) }); }
-        }
-      });
-      return { buildings: bld.slice(0, 6000), covered: cov, trees: trees, refuges: ref, withHeight: withH };
-    });
+  // The walking map: saved squares for central Abu Dhabi (opens at once, works offline), live OpenStreetMap everywhere else.
+  var MAPIDX = null, SQ = {};
+  function mapIndex() { return MAPIDX || (MAPIDX = fetchJSON('data/index.json', {}, 8000).catch(function () { MAPIDX = null; return null; })); }
+  function square(k) { return SQ[k] || (SQ[k] = fetchJSON('data/' + k + '.json', {}, 15000).catch(function (e) { delete SQ[k]; throw e; })); }
+  function areaMap(bb) {
+    return mapIndex().then(function (ix) {
+      if (!ix || !ST.covered(ix.regions, bb)) { throw new Error('not saved'); }
+      var ks = ST.tilesFor(bb).filter(function (k) { return ix.tiles.indexOf(k) >= 0; });
+      return Promise.all(ks.map(square)).then(function (l) { var T = {}; ks.forEach(function (k, i) { T[k] = l[i]; }); var f = ST.unpack(T); f.saved = ix.built; return f; });
+    }).catch(function () { return overpass(ST.query(bb)).then(ST.parse); });
   }
   // Wheelchair routes from openrouteservice (needs a key). Marked step-free; other routes are then not used for this person.
   var ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions/wheelchair/geojson';
@@ -125,11 +110,10 @@
     });
   }
   function liveData(from, to) {
-    return candidates([from.lat, from.lon], [to.lat, to.lon]).then(function (routes) {
-      var lats = [], lons = []; routes.forEach(function (r) { r.coords.forEach(function (c) { lats.push(c[0]); lons.push(c[1]); }); });
-      var pad = 0.0013, bb = [Math.min.apply(null, lats) - pad, Math.min.apply(null, lons) - pad, Math.max.apply(null, lats) + pad, Math.max.apply(null, lons) + pad].map(function (x) { return +x.toFixed(6); });
-      return features(bb).then(function (f) { return { routes: routes, feats: f, degraded: null }; }, function (e) {
-        return { routes: routes, feats: { buildings: [], covered: [], trees: [], refuges: [], withHeight: 0 }, degraded: 'Shade and rest-place data could not be loaded (' + e.message + '). The routes are real, but shade is unknown.' };
+    return areaMap(ST.areaFor(from, to)).then(function (f) { return { routes: null, feats: f, degraded: null }; }, function (e) {
+      // the street map did not load: fall back to a plain walking route, and say that shade is unknown
+      return candidates([from.lat, from.lon], [to.lat, to.lon]).then(function (routes) {
+        return { routes: routes, feats: { buildings: [], covered: [], trees: [], refuges: [], ways: [], withHeight: 0 }, degraded: 'Shade and rest-place data could not be loaded (' + e.message + '). The routes are real, but shade is unknown.' };
       });
     });
   }
@@ -139,14 +123,28 @@
     return fetchJSON('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) + '&hourly=temperature_2m,relative_humidity_2m&timezone=Asia%2FDubai&forecast_days=1', {}, 10000)
       .then(function (j) { return (st.mem[key] = { temp: j.hourly.temperature_2m, rh: j.hourly.relative_humidity_2m }); });
   }
-  var CKEY = 'safeeta-walk-cache-v2';
+  var CKEY = 'darb-walk-cache-v3';
   function cacheGet(k) { try { var c = JSON.parse(localStorage.getItem(CKEY) || '{}'); return c[k] || null; } catch (e) { return null; } }
   function cachePut(k, v) { try { var c = JSON.parse(localStorage.getItem(CKEY) || '{}'), keys = Object.keys(c); if (keys.length > 3) { delete c[keys[0]]; } c[k] = v; var s = JSON.stringify(c); if (s.length < 3.5e6) { localStorage.setItem(CKEY, s); } } catch (e) { /* storage full or unavailable */ } }
 
-  function prepare(raw, origin) {
-    var pj = W.projector(origin.lat, origin.lon), f = raw.feats;
-    var scene = W.sceneFromServer({ buildings: f.buildings, covered: f.covered, trees: f.trees, refuges: f.refuges }, pj);
-    return { raw: raw, pj: pj, scene: scene, feats: f, routes: raw.routes.map(function (r) { return { coords: r.coords, steps: r.steps, stepFree: r.stepFree, src: r.src, turns: countTurns(r.steps), pts: r.coords.map(function (c) { return pj.fwd(c[0], c[1]); }) }; }), degraded: raw.degraded };
+  function prepare(raw, from, to) {
+    var pj = W.projector(from.lat, from.lon), f = raw.feats, scene = W.sceneFromServer({ buildings: f.buildings, covered: f.covered, trees: f.trees, refuges: f.refuges }, pj);
+    var G = raw.routes ? null : ST.graph(f.ways, pj, from, to);
+    return { raw: raw, pj: pj, scene: scene, feats: f, G: G, extra: (raw.extra || []).concat(raw.routes || []).map(function (r) { return { steps: r.steps, stepFree: r.stepFree, src: r.src, turns: countTurns(r.steps), pts: r.coords.map(function (c) { return pj.fwd(c[0], c[1]); }) }; }), degraded: raw.degraded };
+  }
+  // every walk worth comparing at this hour, for someone who can or cannot use stairs
+  function liveRoutes(sun, noStairs) {
+    var d = st.data, l = d.G ? ST.routes(d.G, d.scene, sun, { avoidSteps: noStairs }) : [];
+    l.forEach(function (r) { r.stepFree = noStairs ? 'mapped' : (r.stairs ? false : undefined); });
+    if (d.extra.length && (noStairs || !l.length)) { l = d.extra.map(function (r) { return Object.assign({}, r); }).concat(l); }
+    l.forEach(function (r) { var t = r.turns; r.prof = W.routeProfile(r.pts, d.scene, sun); r.prof.turns = t; r.prof.stops = thin(r.prof.stops); });
+    return l;
+  }
+  // one place to rest every 90 m or so is enough on the map and in the directions; benches, water and malls come first
+  function thin(stops) {
+    var pr = { bench: 3, shelter: 3, water: 3, mall: 2, park: 1, cool: 1 }, out = [];
+    stops.slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (s) { var l = out[out.length - 1]; if (!l || s.at - l.at >= 90) { out.push(s); } else if ((pr[s.type] || 0) > (pr[l.type] || 0)) { out[out.length - 1] = s; } });
+    return out;
   }
   function countTurns(steps) { var n = 0; (steps || []).forEach(function (x) { if ((x.type === 'turn' || x.type === 'fork' || x.type === 'end of road' || x.type === 'roundabout' || x.type === 'rotary') && x.mod !== 'straight') { n++; } }); return n; }
   function pathTurns(pts) {
@@ -161,7 +159,7 @@
       var n = st.needs;
       if (MOBILE[p.age]) { p.avoidSteps = true; }
       if (n.restOften) { p.restGap = n.restGap || 200; }
-      p.turnW = n.calm ? 1.2 : (n.vision ? 0.6 : 0);
+      p.turnW = n.calm ? 1.2 : (n.vision ? 0.6 : 0.25);
     }
     return p;
   }
@@ -184,7 +182,7 @@
     busy(true, 'Finding the safest walk');
     var key = tripKey(), dp;
     if (st.mem[key]) { dp = Promise.resolve(st.mem[key]); }
-    else { dp = liveData(st.from, st.to).then(function (raw) { if (!raw.degraded) { st.mem[key] = raw; cachePut(key, raw); } return raw; })
+    else { dp = liveData(st.from, st.to).then(function (raw) { if (!raw.degraded) { st.mem[key] = raw; if (!raw.feats.saved) { cachePut(key, raw); } } return raw; })
       .catch(function (e) { var c = cacheGet(key); if (c) { toast('No connection. Showing the saved copy of this walk.'); return c; } throw e; }); }
     if (st.wx === 'live') { wxp = weather(st.to.lat, st.to.lon).then(function (w) { st.wxData = w; }, function () { st.wx = 'month'; st.wxData = null; syncControls(); toast('Live weather could not be reached. Using a typical month.'); }); }
     var orsp = Promise.resolve(null);
@@ -197,8 +195,9 @@
     Promise.all([dp, wxp, orsp]).then(function (r) {
       if (tok !== st.token) { return; }
       var raw = r[0];
-      if (r[2] && r[2].length) { raw = Object.assign({}, raw, { routes: r[2].concat(raw.routes.map(function (x) { return Object.assign({}, x, { stepFree: false }); })) }); }
-      st.data = prepare(raw, st.from);
+      if (r[2] && r[2].length) { raw = Object.assign({}, raw, { extra: r[2] }); }
+      st.data = prepare(raw, st.from, st.to);
+      if (st.data.G && Math.max(st.data.G.offA, st.data.G.offB) > 300) { toast('One of these places is far from a street you can walk on. The route goes to the nearest one.', { ms: 8000 }); }
       if (r[0].degraded) { toast(r[0].degraded, { ms: 12000 }); }
       finish(tok);
     }).catch(function (e) {
@@ -216,27 +215,27 @@
     var demo = st.mode === 'demo', d, pj, scene, routes, sun, env = envAt(st.hour);
     if (demo) { d = W.district(); pj = W.projector(W.DIST.lat, W.DIST.lon); scene = d.scene; sun = sunAt(W.DIST.lat, W.DIST.lon, st.hour); routes = demoRoutes(st.age, sun, env); }
     else { if (!st.data) { return; } pj = st.data.pj; scene = st.data.scene; sun = sunAt(st.from.lat, st.from.lon, st.hour);
-      routes = st.data.routes.map(function (r) { var pr = W.routeProfile(r.pts, scene, sun); pr.turns = r.turns; return { pts: r.pts, coords: r.coords, steps: r.steps, stepFree: r.stepFree, src: r.src, prof: pr }; }); }
+      routes = liveRoutes(sun, needsStepFree()); }
     if (demo) { routes.forEach(function (r) { r.prof.turns = pathTurns(r.pts); if (MOBILE[st.age]) { r.stepFree = true; } }); }
-    if (!routes.length) { toast('No walking route found between these places.', { err: true }); return; }
+    if (!routes.length) { toast('No walking route was found between these places. Try a place nearby, or move the start.', { err: true }); st.res = null; drawMap(); if (st.screen === 'route' || st.screen === 'go') { go('pick'); } return; }
     var p = person(), pk = W.pickWalk(routes, env, sun, p, st.accept), cmp = W.compareWalk(env, sun, p, routes, st.accept);
     var rest = routes.map(function (r, i) { return i; }).filter(function (i) { return i !== pk.shortIdx && i !== pk.safeIdx; }).sort(function (a, b) { return pk.info[a].strain.score - pk.info[b].strain.score; });
     var order = [pk.safeIdx]; if (pk.shortIdx !== pk.safeIdx) { order.push(pk.shortIdx); } order = order.concat(rest);
-    var all = PEOPLE.map(function (q) {
-      var rr = demo ? demoRoutes(q.key, sun, env) : routes, pp = person(q.key); if (demo) { rr.forEach(function (r) { r.prof.turns = pathTurns(r.pts); }); }
+    var alt = null, everyone = function () { return PEOPLE.map(function (q) {
+      var rr = demo ? demoRoutes(q.key, sun, env) : (!!MOBILE[q.key] === needsStepFree() ? routes : (alt = alt || liveRoutes(sun, !!MOBILE[q.key]))), pp = person(q.key); if (demo) { rr.forEach(function (r) { r.prof.turns = pathTurns(r.pts); }); }
       var k = W.pickWalk(rr, env, sun, pp, st.accept);
-      return { key: q.key, name: q.name, color: q.color, idx: k.safeIdx, same: demo ? false : k.safeIdx === pk.safeIdx, time: k.info[k.safeIdx].time, strain: k.info[k.safeIdx].strain, shade: rr[k.safeIdx].prof.shadeFrac };
-    });
-    var keep = st.sel;
-    st.res = { demo: demo, pj: pj, scene: scene, sun: sun, env: env, routes: routes, pk: pk, cmp: cmp, order: order, all: all, d: d };
-    st.sel = (keep !== null && keep < routes.length && !demo) ? keep : pk.safeIdx;
+      return { key: q.key, name: q.name, color: q.color, idx: k.safeIdx, time: k.info[k.safeIdx].time, strain: k.info[k.safeIdx].strain, shade: rr[k.safeIdx].prof.shadeFrac };
+    }); };
+    var keep = st.keepSel ? st.sel : null; st.keepSel = false;
+    st.res = { demo: demo, pj: pj, scene: scene, sun: sun, env: env, routes: routes, pk: pk, cmp: cmp, order: order, everyone: everyone, d: d };
+    st.sel = keep !== null && keep < routes.length ? keep : pk.safeIdx;
     renderResults(); scheduleDraw(); announce();
   }
   function announce() {
     var R = st.res, inf = R.pk.info[st.sel], p = R.routes[st.sel].prof;
     var msg = rname(st.sel) + ': ' + r0(inf.time) + ' minutes, ' + r0(100 * p.shadeFrac) + ' percent in shade, heat strain ' + inf.strain.label + '. ' + W.PROMPTS[R.cmp.level].en;
     $('announce').textContent = msg;
-    if (st.a11y.voice && !st.quiet) { say(msg); }
+    if (st.a11y.voice && !st.quiet && st.screen !== 'go') { clearTimeout(announce.t); announce.t = setTimeout(function () { say(msg); }, 500); }
     if (st.a11y.alerts) { buzz([120]); }
   }
   function scheduleDraw() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(drawMap); }
@@ -244,7 +243,7 @@
   var TYPES = { bench: ['B', 'Bench or shelter'], shelter: ['B', 'Bench or shelter'], mall: ['C', 'Cool place indoors'], cafe: ['C', 'Cool place indoors'], cool: ['C', 'Cool place indoors'], water: ['W', 'Drinking water'], park: ['P', 'Park'] };
   function rname(i) {
     var R = st.res, pk = R.pk;
-    if (i === pk.safeIdx) { return pk.safeIdx === pk.shortIdx ? 'Best route' : 'Shade-first route'; }
+    if (i === pk.safeIdx) { return pk.safeIdx === pk.shortIdx ? 'Best route' : 'Darb\u2019s route'; }
     if (i === pk.shortIdx) { return 'Shortest route'; }
     return 'Option ' + (R.order.indexOf(i) + 1);
   }
@@ -299,15 +298,16 @@
     var W0 = 340, H = 92, bw = W0 / bars.length, col = function (v) { return v >= 75 ? '#c0392b' : (v >= 50 ? '#d9640f' : (v >= 25 ? '#e8a100' : '#2a8a4a')); };
     var svg = '<svg viewBox="0 0 ' + W0 + ' ' + (H + 22) + '" role="img" aria-label="Heat strain by hour of day for this route">' + bars.map(function (b, k) {
       var hh = Math.max(3, b.v / 100 * H), cur = b.h === st.hour;
-      return '<rect x="' + (k * bw + 2) + '" y="' + (H - hh) + '" width="' + (bw - 4) + '" height="' + hh + '" rx="3" fill="' + col(b.v) + '"' + (cur ? ' stroke="#0f2230" stroke-width="2"' : '') + '><title>' + S.fmtTime(b.h) + ': ' + b.label + ' (' + r0(b.v) + ')</title></rect>' +
-        ((b.h % 2 === 0) ? '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="10" fill="#5b6b77">' + b.h + '</text>' : '');
+      return '<rect x="' + (k * bw + 2) + '" y="' + (H - hh) + '" width="' + (bw - 4) + '" height="' + hh + '" rx="3" fill="' + col(b.v) + '"' + (cur ? ' stroke="currentColor" stroke-width="2.5"' : '') + '><title>' + fmtH(b.h) + ': ' + b.label + ' (' + r0(b.v) + ')</title></rect>' +
+        ((b.h % 3 === 0) ? '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="11" fill="currentColor">' + fmtH(b.h) + '</text>' : '');
     }).join('') + '</svg>';
     var now = bars.filter(function (b) { return b.h === st.hour; })[0];
-    return '<div class="chart">' + svg + '<p class="cap">Lowest strain around <b>' + S.fmtTime(best.h) + '</b> (' + best.label + '). At ' + S.fmtTime(st.hour) + ' it is <b class="lvl ' + now.label + '">' + now.label + '</b> for this route.</p></div>';
+    return '<div class="chart">' + svg + '<p class="cap">Lowest strain around <b>' + fmtH(best.h) + '</b> (' + best.label + '). At ' + fmtH(st.hour) + ' it is <b class="lvl ' + now.label + '">' + now.label + '</b> for this route.</p></div>';
   }
   function stepNote() {
     if (!needsStepFree() || st.res.demo) { return ''; }
     var o = st.orsState;
+    if (st.data.G && o !== 'ok') { return '<div class="alert ok-note"><b>Avoids every staircase on the map.</b> Kerbs, ramps and some stairs in Abu Dhabi are not mapped yet, so check a new route before relying on it.</div>'; }
     if (o === 'ok') { return '<div class="alert ok-note">Step-free routes from openrouteservice. They use OpenStreetMap kerb and step data, which is thin in Abu Dhabi, so check the route before you go.</div>'; }
     var why = o === 'nokey' ? 'No openrouteservice key is set, so these routes are not checked for steps.' : (o === 'none' ? 'openrouteservice found no wheelchair route here, so these routes are not checked for steps.' : 'The wheelchair routing service did not answer (' + esc(st.orsErr || '') + '), so these routes are not checked for steps.');
     return '<div class="alert warn-note"><b>Not checked for steps.</b> ' + why + ' Try the demo district to see step-free routing.</div>';
@@ -322,7 +322,7 @@
   function qualityText(R) {
     if (R.demo) { return 'Demo district: the buildings, trees and rest places are invented. Only the sun position and heat index are real.'; }
     var f = st.data.feats, nb = f.buildings.length, pct = nb ? r0(100 * f.withHeight / nb) : 0;
-    return 'Map data near this walk: ' + nb + ' buildings (' + pct + '% have a height in OpenStreetMap; the rest are assumed 12 m), ' + f.trees.length + ' trees, ' + f.refuges.length + ' places to rest or cool down. Missing map data means missing shade or rest places, so treat results as an estimate. OpenStreetMap rarely records steps, so live routes cannot promise step-free.';
+    return (f.saved ? 'Walking map saved on ' + f.saved + '. ' : '') + 'Map data near this walk: ' + (f.ways ? f.ways.length + ' streets and paths, ' : '') + nb + ' buildings (' + pct + '% have a height in OpenStreetMap; the rest are assumed 12 m), ' + f.trees.length + ' trees, ' + f.refuges.length + ' places to rest or cool down. Missing map data means missing shade or rest places, so treat results as an estimate. Kerbs, ramps and some stairs are not mapped yet.';
   }
   function focusLeg(k, li) {
     var R = st.res, g = R.legs[k], r = R.routes[st.sel]; if (!g) { return; }
@@ -337,7 +337,7 @@
   }
   // ------------------------------------------------------------------ map
   function initMap() {
-    map = L.map('map', { zoomControl: false, attributionControl: true }).setView([24.4539, 54.3773], 13);
+    map = L.map('map', { zoomControl: false, attributionControl: true, zoomSnap: 0.25, zoomDelta: 1 }).setView([24.4539, 54.3773], 13);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     setTiles();
     canvasR = L.canvas({ padding: 0.4 });
@@ -375,8 +375,10 @@
     if (runs.length) { runs[0].pts.unshift(R.pj.inv(r.pts[0][0], r.pts[0][1])); var lp = r.pts[r.pts.length - 1]; runs[runs.length - 1].pts.push(R.pj.inv(lp[0], lp[1])); }
     return runs;
   }
+  function dark() { return document.documentElement.dataset.theme === 'dark'; }
   function drawMap() {
     if (!map) { return; }
+    var D = dark(), CASE = D ? '#0B1D1B' : '#fff', cSh = D ? '#2FC4B2' : '#0b7a75', cSu = D ? '#FFBE3D' : '#f0a500';
     drawPins(); ['shadow', 'trees', 'alt', 'sel', 'focus', 'rest'].forEach(function (k) { G[k].clearLayers(); });
     var R = st.res; if (!R || st.sel === null) { return; }
     var sel = R.routes[st.sel], bounds = L.latLngBounds([]), inv = R.pj.inv;
@@ -385,22 +387,24 @@
       if (i === st.sel) { return; }
       if (!st.layers.alt && i !== R.pk.shortIdx) { return; }
       var short = i === R.pk.shortIdx;
-      L.polyline(ll, { color: '#fff', weight: 8, opacity: 0.9 }).addTo(G.alt);
-      var ln = L.polyline(ll, short ? { color: '#1f2937', weight: 3.5, dashArray: '8 7' } : { color: '#94a3b8', weight: 4, opacity: 0.85 }).addTo(G.alt);
+      L.polyline(ll, { color: CASE, weight: 8, opacity: 0.9 }).addTo(G.alt);
+      var ln = L.polyline(ll, short ? { color: D ? '#FF8E7A' : '#8E1F1F', weight: 5, dashArray: '10 8' } : { color: D ? '#7E9A93' : '#8a938f', weight: 4, opacity: 0.8 }).addTo(G.alt);
       ln.bindTooltip(rname(i) + ': ' + r0(R.pk.info[i].time) + ' min, ' + r0(100 * r.prof.shadeFrac) + '% shade', { sticky: true });
       var hit = L.polyline(ll, { color: '#000', weight: 18, opacity: 0 }).addTo(G.alt); hit.on('click', function (e) { L.DomEvent.stopPropagation(e); st.sel = i; renderResults(); drawMap(); });
     });
     var all = sel.pts.map(function (q) { return inv(q[0], q[1]); });
-    L.polyline(all, { color: '#fff', weight: 13, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(G.sel);
-    shadeRuns(R, sel).forEach(function (run) { L.polyline(run.pts, { color: run.sh ? '#0b7a75' : '#f0a500', weight: 7, lineCap: 'butt', lineJoin: 'round' }).addTo(G.sel); });
+    var cas = L.polyline(all, { color: CASE, weight: 14, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(G.sel);
+    var sig = tripKey() + st.sel + sel.prof.lenM.toFixed(0), fresh = drawMap.sig !== sig && !st.a11y.motion && !NAV; drawMap.sig = sig;
+    if (fresh) { trace(cas); }
+    shadeRuns(R, sel).forEach(function (run, i) { var ln = L.polyline(run.pts, { color: run.sh ? cSh : cSu, weight: 8, lineCap: 'butt', lineJoin: 'round' }).addTo(G.sel); if (fresh && ln._path) { ln._path.style.cssText = 'opacity:0;transition:opacity .35s ' + (0.15 + Math.min(1, i * 0.04)) + 's'; requestAnimationFrame(function () { requestAnimationFrame(function () { ln._path.style.opacity = 1; }); }); } });
     // shadows
     if (st.layers.shadow) {
       var bb = bounds.pad(0.08), n = 0, sc = R.scene, sun = R.sun;
       for (var k = 0; k < sc.bld.length && n < 2500; k++) {
         var b = sc.bld[k], c0 = inv(b.p[0][0], b.p[0][1]); if (!bb.contains(c0)) { continue; }
         var poly = W.shadowPoly(b, sun); if (poly.length < 3) { continue; } n++;
-        L.polygon(poly.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, stroke: false, fillColor: '#1e3a5f', fillOpacity: 0.24, interactive: false }).addTo(G.shadow);
-        if (R.demo) { L.polygon(b.p.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, color: '#64748b', weight: 1, fillColor: '#cbd5e1', fillOpacity: 0.85, interactive: false }).addTo(G.shadow); }
+        L.polygon(poly.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, stroke: false, fillColor: D ? '#000' : '#16324f', fillOpacity: D ? 0.5 : 0.26, interactive: false }).addTo(G.shadow);
+        if (R.demo) { L.polygon(b.p.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, color: D ? '#3f6d6e' : '#b9914b', weight: 1, fillColor: D ? '#31585a' : '#e3c68e', fillOpacity: 0.9, interactive: false }).addTo(G.shadow); }
       }
     }
     // trees
@@ -419,8 +423,9 @@
     if (R.demo) {
       R.d.edges.forEach(function (e) { if (!e.steps) { return; } var a = R.d.nodes[e.a], b2 = R.d.nodes[e.b]; L.marker(inv((a.x + b2.x) / 2, (a.y + b2.y) / 2), { icon: icon('<div class="mk S">S</div>', 26) }).bindTooltip('Stepped crossing: reduced-mobility routes avoid it').addTo(G.rest); });
     }
-    if (st.fit) { st.fit = false; map.fitBounds(bounds, { paddingTopLeft: [40, 70], paddingBottomRight: [40, 120], maxZoom: 18, animate: !st.a11y.motion }); }
+    if (st.fit) { st.fit = false; map.stop(); map.invalidateSize({ animate: false, pan: false }); map.fitBounds(bounds, { paddingTopLeft: [40, 88], paddingBottomRight: [40, 34], maxZoom: 18, animate: false }); }
   }
+  function trace(ln) { var p = ln._path; if (!p || !p.getTotalLength) { return; } p.style.setProperty('--len', Math.ceil(p.getTotalLength()) + 1); p.classList.add('draw'); setTimeout(function () { p.classList.remove('draw'); }, 1300); }
   function localSuggest(q) {
     q = (q || '').toLowerCase().trim();
     if (st.mode === 'demo') { return W.district().nodes.map(function (n, k) { var ll = W.projector(W.DIST.lat, W.DIST.lon).inv(n.x, n.y); return { name: n.name, lat: ll[0], lon: ll[1], node: k, src: 'Demo' }; }).filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 12); }
@@ -487,6 +492,11 @@
       setTimeout(function () { map.invalidateSize(); }, 60);
     }
     try { localStorage.setItem('safeeta-a11y', JSON.stringify(a)); } catch (e) { /* none */ }
+  }
+  function setTheme(t, keep) {
+    var apply = function () { document.documentElement.dataset.theme = t; $('theme').setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'); if (map) { drawMap(); } };
+    if (keep) { try { localStorage.setItem('darb-theme', t); } catch (e) { /* none */ } }
+    if (keep && document.startViewTransition && !st.a11y.motion) { document.startViewTransition(apply); } else { apply(); }
   }
   var VOICE_LANG = { en: 'en-GB', ar: 'ar-AE', ur: 'ur-PK', hi: 'hi-IN' };
   function say(text, lang) {
@@ -572,15 +582,16 @@
   }
   // ================================================================== screens
   var TITLES = { home: 'Where do you want to go?', pick: 'Choose a place', route: 'Your route is ready', go: 'On your way', needs: 'What helps you?', about: 'About Darb' };
-  var lastMain = 'home';
+  var lastMain = 'home', ORDER = ['home', 'pick', 'route', 'go', 'needs', 'about'];
   function go(s) { if (location.hash !== '#' + s) { location.hash = s; } else { show(); } }
   function show() {
     var s = (location.hash || '#home').slice(1); if (!TITLES[s]) { s = 'home'; }
     if ((s === 'route' || s === 'go') && !st.res) { s = st.to ? 'pick' : 'home'; }
     if (s === 'home' || s === 'route' || s === 'pick') { lastMain = s; }
     var was = st.screen; st.screen = s;
+    var stage = $('stage'), fwd = ORDER.indexOf(s) >= ORDER.indexOf(was); stage.classList.remove('fwd', 'back'); if (was !== s) { void stage.offsetWidth; stage.classList.add(fwd ? 'fwd' : 'back'); }
     $('stage').setAttribute('data-screen', s); $('h1').textContent = TITLES[s];
-    document.title = 'DARB \u00B7 ' + TITLES[s];
+    document.title = TITLES[s].replace('?', '') + ' | Darb';
     $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === s || (a.getAttribute('data-nav') === 'home' && (s === 'pick' || s === 'route' || s === 'go'))); });
     if (s !== 'pick') { setPicking(null); }
     if (s === 'pick') { renderPlaces(); }
@@ -589,7 +600,7 @@
     if (s === 'route' && was === 'go' && 'speechSynthesis' in window) { speechSynthesis.cancel(); }
     if (s === 'home') { renderHome(); }
     syncControls();
-    if (map) { setTimeout(function () { map.invalidateSize(); if (st.res && (s === 'route' || s === 'go')) { scheduleDraw(); } }, 60); }
+    if (map) { setTimeout(function () { map.invalidateSize({ animate: false }); if (st.res && (s === 'route' || s === 'go')) { st.fit = s === 'route'; drawMap.sig = s === 'route' ? '' : drawMap.sig; scheduleDraw(); } }, 60); }
     if (was && was !== s) { $('h1').focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
   function finish(tok) { if (tok !== st.token) { return; } busy(false); compute(); if (st.res && (st.screen === 'home' || st.screen === 'pick')) { go('route'); } }
@@ -634,7 +645,7 @@
   function ensureFrom() {
     if (st.from) { return Promise.resolve(); }
     return new Promise(function (res) {
-      var fallback = function (why) { var m = LANDMARKS[1]; st.from = { lat: m.lat, lon: m.lon, name: m.name }; toast(why + ' Starting from ' + m.name + '. You can change it in Pick a place.', { ms: 8000 }); syncControls(); res(); };
+      var fallback = function (why) { var m = findLandmark('Ansari Medical Centre'); st.from = { lat: m.lat, lon: m.lon, name: m.name }; toast(why + ' Starting from ' + m.name + '. You can change it in Pick a place.', { ms: 8000 }); syncControls(); res(); };
       if (!navigator.geolocation) { fallback('Your location is not available.'); return; }
       busy(true, 'Finding where you are');
       navigator.geolocation.getCurrentPosition(function (pos) {
@@ -695,17 +706,18 @@
   function renderResults() {
     var R = st.res, c = R.cmp, i = st.sel, r = R.routes[i], pk = R.pk, inf = pk.info[i], p = r.prof, s = inf.strain;
     var short = pk.info[pk.shortIdx], safe = pk.info[pk.safeIdx], deg = !R.demo && st.data && st.data.degraded;
-    var verdict = deg ? 'Shade could not be loaded right now, so these routes are not ranked by shade.' : (c.same ? 'The shortest walk is also the easiest on your body.' : 'Darb picked the route with more shade. ' + (safe.time - short.time < 0.5 ? 'About the same time' : 'It takes ' + r1(safe.time - short.time) + ' min more') + ', and heat strain is ' + c.cut + '% lower.');
-    if (i !== pk.safeIdx) { verdict = 'You chose ' + rname(i).toLowerCase() + '. Darb recommends ' + rname(pk.safeIdx).toLowerCase() + '.'; }
-    var stairs = r.stepFree === true ? 'No stairs' : (MOBILE[st.age] ? 'Stairs not checked' : '');
-    var when = st.wx === 'live' ? 'Today, ' + S.fmtTime(st.hour) : S.MONTH_NAMES[st.month] + ', ' + S.fmtTime(st.hour);
+    var verdict = deg ? 'Shade could not be loaded right now, so these routes are not ranked by shade.' : (c.same ? 'The shortest walk is also the easiest on your body.' : '');
+    if (i !== pk.safeIdx) { verdict = 'This is ' + (i === pk.shortIdx ? 'the shortest route' : 'another option') + '. Darb recommends the ' + (pk.safeIdx === pk.shortIdx ? 'shortest' : 'shadier') + ' one.'; }
+    var stairs = r.stepFree === true ? 'No stairs' : (r.stepFree === 'mapped' ? 'No stairs on the map' : (MOBILE[st.age] ? 'Stairs not checked' : ''));
+    var when = st.wx === 'live' ? 'Today, ' + fmtH(st.hour) : S.MONTH_NAMES[st.month] + ', ' + fmtH(st.hour);
     var h = '<section class="rc" aria-label="Route summary"><span class="to">' + esc(st.to.name) + '</span>' +
       '<div class="row">' + I.walk + r0(inf.time) + ' minute walk</div>' +
-      '<div class="row">' + I.shade + (deg ? 'Shade unknown' : (p.shadeFrac >= 0.5 ? 'Mostly shaded, ' : '') + r0(100 * p.shadeFrac) + '% in shade') + '</div>' +
+      '<div class="row">' + I.shade + (deg ? 'Shade unknown' : r0(100 * p.shadeFrac) + '% in shade') + '</div>' +
       (stairs ? '<div class="row">' + I.stairs + stairs + '</div>' : '') +
-      '<div class="row">' + I.bench + p.stops.length + ' place' + (p.stops.length === 1 ? '' : 's') + ' to rest</div>' +
+      '<div class="row">' + I.bench + p.stops.length + ' place' + (p.stops.length === 1 ? '' : 's') + ' to rest or cool down</div>' +
       '<div class="row">' + I.heat + 'Heat <span class="lvl ' + (deg ? '' : s.label) + '">' + (deg ? '?' : s.label) + '</span></div>' +
-      '<div class="verdict">' + esc(when) + ' &middot; ' + esc(r0(R.env.temp) + '\u00B0C, feels ' + r0(R.env.hi) + '\u00B0') + '<br>' + esc(verdict) + '</div>' +
+      versus(R, i, deg) +
+      '<div class="verdict">' + esc(when) + ', ' + esc(r0(R.env.temp) + '\u00B0C, feels like ' + r0(R.env.hi) + '\u00B0') + (verdict ? '<br>' + esc(verdict) : '') + '</div>' +
       (deg ? '<button type="button" class="btn ghost" id="btn-retry" style="margin-top:12px">Try loading shade again</button>' : '') + '</section>' + stepNote();
     var lang = st.lang, prompts = W.PROMPTS[c.level];
     h += '<section class="alert ' + c.level + '"><div ' + (lang === 'ar' || lang === 'ur' ? 'dir="rtl" lang="' + lang + '"' : 'lang="' + lang + '"') + '>' + esc(prompts[lang]) + '</div><div class="langs" role="group" aria-label="Language of the warning">' +
@@ -717,15 +729,28 @@
     }).join('');
     if (!$('timechart').hidden) { $('timechart').innerHTML = whenChart(R, i); }
     var why = '<ul>' + c.reasons.concat(needReasons(R, i)).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-    why += '<h3 style="font-size:19px;margin:14px 0 4px">The same walk for other people</h3><table class="ptable"><thead><tr><th>Person</th><th>Time</th><th>Heat</th></tr></thead><tbody>' + R.all.map(function (q) { return '<tr class="' + (q.key === st.age ? 'me' : '') + '"><td>' + esc(q.name) + '</td><td>' + r0(q.time) + ' min</td><td><span class="lvl ' + q.strain.label + '">' + q.strain.label + '</span></td></tr>'; }).join('') + '</tbody></table>';
-    why += '<p class="note">' + qualityText(R) + '</p>';
-    $('why').innerHTML = why;
+    why += '<div id="why-all"></div><p class="note">' + qualityText(R) + '</p>';
+    $('why').innerHTML = why; fillWhy();
     R.legs = legsFor(R, i);
     if (st.step >= R.legs.length) { st.step = 0; }
     $$('[data-route]').forEach(function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.step = 0; renderResults(); drawMap(); }; });
     $$('[data-lang]').forEach(function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); if (st.a11y.voice) { say(W.PROMPTS[st.res.cmp.level][st.lang], st.lang); } }; });
     if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
     if (st.screen === 'go' && NAV && NAV.rerouting) { setTimeout(renderGo, 50); }
+  }
+  function fillWhy() {
+    var d = document.querySelector('details.more'), R = st.res; if (!d || !d.open || !$('why-all') || !R) { return; }
+    $('why-all').innerHTML = '<h3 style="font-size:19px;margin:14px 0 4px">The same walk for other people</h3><table class="ptable"><thead><tr><th>Person</th><th>Time</th><th>Shade</th><th>Heat</th></tr></thead><tbody>' + R.everyone().map(function (q) { return '<tr class="' + (q.key === st.age ? 'me' : '') + '"><td>' + esc(q.name) + '</td><td>' + r0(q.time) + ' min</td><td>' + r0(100 * q.shade) + '%</td><td><span class="lvl ' + q.strain.label + '">' + q.strain.label + '</span></td></tr>'; }).join('') + '</tbody></table>';
+  }
+  // the one comparison that matters: minutes in the open sun, shortest walk against Darb's walk
+  function versus(R, i, deg) {
+    if (deg || R.sun.el < 5) { return ''; }
+    var pk = R.pk, a = pk.info[pk.shortIdx], j = i === pk.shortIdx ? pk.safeIdx : i, b = pk.info[j];
+    if (pk.shortIdx === j) { return ''; }
+    var mx = Math.max(a.time, b.time), row = function (nm, x) { var sun = Math.min(x.strain.sunMin, x.time); return '<div class="ln"><b>' + nm + '</b><div class="bar" role="img" aria-label="' + nm + ': ' + r0(x.time) + ' minutes, ' + r0(sun) + ' in the sun"><i class="s" style="width:' + (100 * sun / mx) + '%"></i><i class="h" style="width:' + (100 * (x.time - sun) / mx) + '%"></i><em>' + r0(sun) + ' min in the sun</em></div></div>'; };
+    var saved = r0(a.strain.sunMin) - r0(b.strain.sunMin), more = r0(b.time) - r0(a.time);
+    return '<div class="vs">' + row('Shortest', a) + row(j === pk.safeIdx ? 'Darb' : rname(j), b) + '<div class="key" aria-hidden="true"><span><i style="background:#F6B73C"></i>Sun</span><span><i style="background:#2C9A8E"></i>Shade</span></div>' +
+      (saved > 0 ? '<p class="win">' + saved + ' fewer minutes in the sun, ' + (more > 0 ? 'for ' + more + ' more minute' + (more === 1 ? '' : 's') + ' of walking.' : 'in about the same time.') + '</p>' : '') + '</div>';
   }
   function routeSpeech() {
     var R = st.res, i = st.sel, inf = R.pk.info[i], p = R.routes[i].prof;
@@ -761,7 +786,7 @@
     var R = st.res; if (!R) { return; }
     var r = R.routes[st.sel], cum = routeGeom(r), scale = cum[cum.length - 1] / Math.max(1, r.prof.lenM);
     NAV = { R: R, r: r, cum: cum, total: cum[cum.length - 1], legs: R.legs.map(function (g) { return Object.assign({}, g, { start: g.start * scale, end: g.end * scale }); }),
-      along: 0, mode: 'preview', speed: 5, paused: false, follow: true, said: {}, off: 0, done: false, timer: 0, watch: null, last: Date.now(), layer: L.layerGroup().addTo(map), pace: (W.PACE && W.PACE[st.age]) || 1.1 };
+      along: 0, mode: 'preview', speed: 5, paused: false, follow: true, said: {}, off: 0, done: false, timer: 0, watch: null, last: Date.now(), layer: L.layerGroup().addTo(map), pace: r.prof.lenM / Math.max(30, R.pk.info[st.sel].time * 60) };
     NAV.me = L.marker(R.pj.inv(r.pts[0][0], r.pts[0][1]), { icon: L.divIcon({ className: '', html: '<div class="me-wrap"><svg class="cone" viewBox="0 0 44 44"><path d="M22 2 L32 22 L22 17 L12 22 Z" fill="#1A5FD0" opacity=".85"/></svg><div class="me-dot"></div></div>', iconSize: [44, 44], iconAnchor: [22, 22] }), zIndexOffset: 2000, keyboard: false, interactive: false }).addTo(NAV.layer);
     if (!map.getPane('navPane')) { map.createPane('navPane').style.zIndex = 460; }
     var navR = L.svg({ pane: 'navPane' });
@@ -831,7 +856,7 @@
     $('nv-dist').textContent = arrived ? st.to.name : fmtDist(dist);
     $('nv-text').textContent = text;
     var then = null; if (g) { for (k = nextI + 1; k < legs.length; k++) { if (legs[k].kind === 'go') { then = legs[k]; break; } } }
-    $('nv-then').textContent = arrived ? '' : (then ? 'Then: ' + then.title.toLowerCase() : (legs[curI] && legs[curI].end > along ? (legs[curI].shade >= 0.5 ? 'Mostly in shade here' : 'Sunny here: keep to the shaded side') : ''));
+    $('nv-then').textContent = arrived ? '' : (then ? 'Then ' + then.title.charAt(0).toLowerCase() + then.title.slice(1) : (legs[curI] && legs[curI].end > along ? (legs[curI].shade >= 0.5 ? 'Mostly in shade here' : 'Sunny here: keep to the shaded side') : ''));
     $('navtop').classList.toggle('arrived', arrived);
     // rest place or sunny stretch ahead
     var chip = $('navchip'), rest = null;
@@ -901,11 +926,16 @@
     $('needsum').textContent = needSummary(); $('who-line').textContent = needSummary();
     $('from-chip').textContent = st.from ? st.from.name : 'My location';
     $$('[data-for]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-for') === st.pickFor)); });
-    var w = st.wx === 'live' ? 'now' : (st.month === 'Jul' && st.hour === 14 && !st.whenPick ? 'summer' : 'pick');
+    var w = st.wx === 'live' ? 'now' : (st.month === 'Jul' && !st.whenPick ? 'summer' : 'pick');
     $$('[data-when]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-when') === w)); });
-    $('when-pick').hidden = w !== 'pick';
-    $('sel-month').value = st.month; $('rng-hour').value = Math.max(6, Math.min(19, st.hour)); $('out-hour').textContent = S.fmtTime(st.hour);
+    $('lab-month').hidden = w !== 'pick'; planStrip();
+    $('sel-month').value = st.month; $('rng-hour').value = Math.max(6, Math.min(19, st.hour)); $('out-hour').textContent = fmtH(st.hour);
     saveProfile();
+  }
+  function planStrip() {
+    var el = $('wx-plan'); if (!el) { return; } $('wx').classList.toggle('other', st.wx !== 'live');
+    var other = st.wx !== 'live'; el.hidden = !other; if (!other) { return; }
+    var e = envAt(st.hour); el.innerHTML = 'Planned for <b>' + esc(S.MONTH_NAMES[st.month]) + ', ' + fmtH(st.hour) + '</b>. About ' + r0(e.temp) + '\u00B0C, feels like ' + r0(e.hi) + '\u00B0.';
   }
   function recompute() { syncControls(); if (st.res || st.data || st.mode === 'demo') { if (st.from && st.to) { compute(); } } }
   function changed(wasMob) { if (!st.from || !st.to) { syncControls(); return; } if (!!MOBILE[st.age] !== wasMob && st.mode === 'live') { syncControls(); plan(); } else { recompute(); } }
@@ -914,14 +944,12 @@
     if (st.from && st.to && st.mode === 'live') { weather(st.to.lat, st.to.lon).then(function (w) { st.wxData = w; compute(); }, function () { st.wx = 'month'; syncControls(); toast('Live weather could not be reached. Using a typical month.'); compute(); }); } else { compute(); }
   }
   function saveOffline() {
-    var trips = [['Marina Mall', 'Corniche, Abu Dhabi'], ['Khalidiyah Mall', 'Al Wahda Mall']], msg = $('offline-msg'), b = $('btn-offline'), ok = 0, k = 0;
-    b.disabled = true;
-    function next() {
-      if (k >= trips.length) { b.disabled = false; msg.textContent = ok + ' of ' + trips.length + ' walks saved in this browser.'; return; }
-      var f = findLandmark(trips[k][0]), t = findLandmark(trips[k][1]); msg.textContent = 'Saving walk ' + (k + 1) + ' of ' + trips.length + '...'; k++;
-      liveData(f, t).then(function (raw) { if (!raw.degraded) { var key = [f.lat, f.lon, t.lat, t.lon].map(function (x) { return x.toFixed(4); }).join(','); st.mem[key] = raw; cachePut(key, raw); ok++; } }).catch(function () { /* skip */ }).then(next);
-    }
-    next();
+    var msg = $('offline-msg'), b = $('btn-offline'); b.disabled = true; msg.textContent = 'Saving...';
+    mapIndex().then(function (ix) {
+      if (!ix) { throw new Error('no map'); } var left = ix.tiles.slice(), ok = 0, n = left.length;
+      function one() { if (!left.length) { return Promise.resolve(); } return square(left.pop()).then(function () { ok++; if (ok % 10 === 0) { msg.textContent = r0(100 * ok / n) + '% saved'; } }, function () { /* skip */ }).then(one); }
+      return Promise.all([one(), one(), one(), one(), one(), one()]).then(function () { msg.textContent = ok === n ? 'Saved. Central Abu Dhabi now works without internet on this device.' : ok + ' of ' + n + ' map squares saved. Try again to finish.'; });
+    }).catch(function () { msg.textContent = 'Could not save the map. Check your connection and try again.'; }).then(function () { b.disabled = false; });
   }
 
   // weather strip: current conditions in Abu Dhabi from Open-Meteo
@@ -931,13 +959,15 @@
       var c = j.current, e = S.envFrom(c.temperature_2m, c.relative_humidity_2m), uv = c.uv_index, uvl = uv >= 11 ? 'Extreme' : uv >= 8 ? 'Very high' : uv >= 6 ? 'High' : uv >= 3 ? 'Moderate' : 'Low';
       $('wx-t').textContent = r0(c.temperature_2m) + '\u00B0C'; $('wx-c').textContent = (WXC[c.weather_code] || 'Now') + ', Abu Dhabi';
       $('wx-f').textContent = r0(c.apparent_temperature) + '\u00B0C'; $('wx-h').textContent = r0(c.relative_humidity_2m) + '%'; $('wx-w').textContent = r0(c.wind_speed_10m) + ' km/h';
-      $('wx-u').textContent = uvl; $('wx-s').textContent = S.fmtTime ? (j.daily.sunset[0] || '').slice(11) : '';
+      $('wx-u').textContent = uvl; var ss = (j.daily.sunset[0] || '').slice(11).split(':'); $('wx-s').textContent = ss.length > 1 ? ((+ss[0] + 11) % 12 + 1) + ':' + ss[1] + (+ss[0] >= 12 ? ' pm' : ' am') : '--';
       var col = e.hi >= 51 ? '#ff9a8a' : e.hi >= 39 ? '#ffc58a' : e.hi >= 32 ? '#ffe7a3' : '#cdebd5', old = $('wx').querySelector('.heat'); if (old) { old.remove(); }
       $('wx').insertAdjacentHTML('beforeend', '<span class="heat" style="background:' + col + '">Heat: ' + esc(e.band) + '</span>');
     }, function () { $('wx-c').textContent = 'Weather not available right now'; });
   }
 
   function bindUI() {
+    $('theme').onclick = function () { setTheme(dark() ? 'light' : 'dark', true); }; setTheme(dark() ? 'dark' : 'light');
+    document.querySelector('details.more').addEventListener('toggle', fillWhy);
     window.addEventListener('hashchange', show);
     $('t-speak').onclick = speak;
     $('t-homego').onclick = function () { var h = homePlace(); if (h) { setPlace('to', h); } else { st.pickFor = 'home'; go('pick'); toast('Choose your home first. Darb will remember it in this browser.'); } };
@@ -963,7 +993,7 @@
     }; });
     var mo = $('sel-month'); Object.keys(MONTH_IDX).forEach(function (m) { var o = document.createElement('option'); o.value = m; o.textContent = S.MONTH_NAMES[m]; mo.appendChild(o); });
     mo.onchange = function () { st.month = mo.value; st.whenPick = true; recompute(); };
-    $('rng-hour').oninput = function () { st.hour = +this.value; st.whenPick = true; recompute(); };
+    $('rng-hour').oninput = function () { st.hour = +this.value; $('out-hour').textContent = fmtH(st.hour); cancelAnimationFrame(st.hr); st.hr = requestAnimationFrame(recompute); };
     $$('.tog').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-layer'); st.layers[k] = st.layers[k] ? 0 : 1; b.setAttribute('aria-pressed', String(!!st.layers[k])); drawMap(); }; });
     var cn = $('contact-num'); try { cn.value = localStorage.getItem('darb-contact') || ''; } catch (e) { /* none */ }
     function contact() { var v = cn.value.replace(/[^0-9+]/g, ''); $('call-contact').href = v ? 'tel:' + v : '#'; $('contact-sub').textContent = v ? v : 'Add their number below'; try { localStorage.setItem('darb-contact', v); } catch (e) { /* none */ } }
@@ -1187,10 +1217,15 @@
 
   // ================================================================== start
   function init() {
+    var tr = /^#try-(\d)$/.exec(location.hash);
+    if (tr || !location.hash || location.hash === '#') { history.replaceState(null, '', '#home'); }
     initMap(); bindUI(); bindBot(); bindNav();
     var had = loadProfile(); loadA11y(); bindHealth();
     if (!had) { applyNeedsToDisplay(); }
     syncControls(); renderNotes(); loadWx(); show();
+    if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () { /* works without it */ }); }
+    fetchJSON('data/real-walks.json', {}, 8000).then(function (j) { $('rw-a').textContent = j.sun[0].toFixed(1); $('rw-b').textContent = j.sun[1].toFixed(1) + ' minutes'; $('rw-c').textContent = Math.round(j.time[1] - j.time[0]); }, function () { /* the written numbers stay */ });
+    mapIndex(); if (tr && EXAMPLES[+tr[1]]) { startExample(+tr[1]); }
     window.__darb = { st: st, compute: compute, startExample: startExample, health: applyHealth, setPlace: setPlace };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
