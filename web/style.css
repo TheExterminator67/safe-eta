@@ -48,9 +48,9 @@ h1:focus{outline:none}
 .right:focus{outline:none}
 .screen{display:none;flex-direction:column;gap:18px}
 .stage[data-screen=home] #s-home,.stage[data-screen=pick] #s-pick,.stage[data-screen=route] #s-route,.stage[data-screen=go] #s-go{display:flex}
-.stage[data-screen=needs] #s-needs,.stage[data-screen=about] #s-about{display:flex}
+.stage[data-screen=needs] #s-needs,.stage[data-screen=about] #s-about,.stage[data-screen=ask] #s-ask{display:flex}
 .screen.full{grid-column:1/-1}
-.stage[data-screen=needs] .left,.stage[data-screen=needs] .right,.stage[data-screen=about] .left,.stage[data-screen=about] .right{display:none}
+.stage[data-screen=ask] .left,.stage[data-screen=ask] .right,.stage[data-screen=needs] .left,.stage[data-screen=needs] .right,.stage[data-screen=about] .left,.stage[data-screen=about] .right{display:none}
 .go-card{display:none}
 .stage[data-screen=go]{grid-template-areas:"card card" "left right"}
 .stage[data-screen=go] .go-card{display:flex;grid-area:card}
@@ -188,6 +188,28 @@ h2.grp{font-size:28px;margin:14px 0 0}
 .needsum{font-size:19px;background:#fff;border:2px solid var(--ink);border-radius:20px;padding:14px 20px;margin:6px 0 0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .tile.wide{min-height:120px}
+
+/* ask darb */
+#s-ask{max-width:980px;width:100%;margin:0 auto}
+.chat{display:flex;flex-direction:column;gap:14px;min-height:260px}
+.msg{max-width:78%;padding:18px 22px;border-radius:26px;font-size:23px;line-height:1.4;box-shadow:0 6px 16px #5A3A1A22}
+.msg.darb{align-self:flex-start;background:var(--ink);color:#fff;border-bottom-left-radius:8px;display:flex;gap:14px;align-items:flex-start}
+.msg.darb img{width:44px;height:44px;flex:none;background:#fff;border-radius:50%;padding:3px}
+.msg.you{align-self:flex-end;background:linear-gradient(145deg,#FFD978,#F3A92B);border-bottom-right-radius:8px}
+.msg ul{margin:8px 0 0;padding-left:24px;font-size:20px}
+.msg small{display:block;font-size:16px;opacity:.85;margin-top:6px}
+.answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ans{min-height:84px;padding:14px 22px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(145deg,#fff,#FFF4DD);box-shadow:0 8px 20px #5A3A1A2B;font:inherit;font-size:22px;font-weight:600;text-align:left;color:var(--ink)}
+.ans:hover{transform:translateY(-2px)}
+.ans.main{background:linear-gradient(145deg,#FFD978,#F3A92B)}
+.ans.ans-skip{background:#ffffffa8;font-size:18px;min-height:64px;border-style:dashed}
+.askbox{display:flex;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:26px;padding:8px 8px 8px 20px}
+.askbox input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:22px;background:transparent;color:var(--ink)}
+.mic{width:58px;height:58px;border-radius:50%;border:0;background:var(--ink);color:var(--gold1);display:flex;align-items:center;justify-content:center;flex:none}
+.mic.listening{background:var(--gold2);color:var(--ink);animation:pulse 1.2s infinite}
+.typing{align-self:flex-start;color:var(--muted);font-size:18px;padding-left:10px}
+body.hc .msg.darb{background:#000}body.hc .msg.you,body.hc .ans{background:#fff!important;border:3px solid #000;color:#000}
+@media (max-width:900px){.msg{max-width:94%;font-size:20px}.ans{font-size:19px;min-height:70px}}
 
 /* about screen */
 .doc{gap:20px}
