@@ -11,7 +11,7 @@
   function query(bb) {
     var b = '(' + bb.join(',') + ')';
     return '[out:json][timeout:90];(way["highway"~"^(' + Object.keys(HW).join('|') + ')$"]' + b + ';way["building"]' + b + ';way["building:part"]' + b + ';way["covered"="yes"]' + b + ';way["tunnel"="building_passage"]' + b +
-      ';node["highway"="bus_stop"]["shelter"="yes"]' + b + ';node["natural"="tree"]' + b + ';way["natural"="tree_row"]' + b + ';node["amenity"~"^(bench|shelter|cafe|restaurant|fast_food|drinking_water|library|place_of_worship|pharmacy)$"]' + b +
+      ';node["natural"="tree"]' + b + ';way["natural"="tree_row"]' + b + ';node["amenity"~"^(bench|shelter|cafe|restaurant|fast_food|drinking_water|library|place_of_worship|pharmacy)$"]' + b +
       ';node["shop"~"^(mall|supermarket|convenience)$"]' + b + ';way["shop"="mall"]' + b + ';way["leisure"="park"]' + b + ';);out geom tags body;';
   }
   function num(v) { var m = /^\s*([0-9]+(?:\.[0-9]+)?)/.exec(v || ''); return m ? parseFloat(m[1]) : null; }
@@ -29,7 +29,7 @@
       var t = el.tags || {}, pts = el.geometry ? el.geometry.filter(Boolean).map(function (p) { return [q5(p.lat), q5(p.lon)]; }) : null;
       if (el.type === 'way' && pts && pts.length > 1) {
         if (t.highway && walkable(t)) {
-          var fl = (t.tactile_paving === "yes" ? 16 : 0) | (t.crossing === "traffic_signals" || t["crossing:signals"] === "yes" ? 32 : 0) |  ((t.covered && t.covered !== 'no') || t.tunnel === 'building_passage' || t.indoor === 'yes' ? F_COVER : 0) | (t.footway === 'crossing' ? F_CROSS : 0) | (/^(both|left|right|yes|separate)$/.test(t.sidewalk || t['sidewalk:both'] || '') ? F_SIDE : 0) | (t.service === 'parking_aisle' || t.service === 'driveway' ? F_AISLE : 0);
+          var fl = ((t.covered && t.covered !== 'no') || t.tunnel === 'building_passage' || t.indoor === 'yes' ? F_COVER : 0) | (t.footway === 'crossing' ? F_CROSS : 0) | (/^(both|left|right|yes|separate)$/.test(t.sidewalk || t['sidewalk:both'] || '') ? F_SIDE : 0) | (t.service === 'parking_aisle' || t.service === 'driveway' ? F_AISLE : 0);
           f.ways.push({ id: el.id, c: HW[t.highway], f: fl, n: t['name:en'] || t.int_name || t.name || '', p: pts });
         }
         if (t.building || t['building:part']) {
@@ -44,7 +44,7 @@
       } else if (el.type === 'node') {
         var la = q5(el.lat), lo = q5(el.lon);
         if (t.natural === 'tree') { f.trees.push([la, lo]); }
-        else { var k = t.shelter === 'yes' ? 'shelter' : t.amenity || t.shop || 'place'; f.refuges.push({ lat: la, lon: lo, type: k === 'bench' ? 'bench' : (k === 'shelter' ? 'shelter' : (k === 'drinking_water' ? 'water' : (k === 'mall' ? 'mall' : 'cool'))) }); }
+        else { var k = t.amenity || t.shop || 'place'; f.refuges.push({ lat: la, lon: lo, type: k === 'bench' ? 'bench' : (k === 'shelter' ? 'shelter' : (k === 'drinking_water' ? 'water' : (k === 'mall' ? 'mall' : 'cool'))) }); }
       }
     });
     return f;
@@ -125,7 +125,7 @@
     G.shade[k] = s; return s;
   }
   var FAC = [1, 1.6, 1.08, 1.22];
-  function pathFor(G, lam, avoidSteps, scene, sun, used, opt) {
+  function pathFor(G, lam, avoidSteps, scene, sun, used) {
     var n = G.xs.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), heap = [], hk = [];
     function push(v, d) { var i = heap.length; heap.push(v); hk.push(d); while (i > 0) { var p = (i - 1) >> 1; if (hk[p] <= hk[i]) { break; } sw(i, p); i = p; } }
     function sw(i, j) { var t = heap[i]; heap[i] = heap[j]; heap[j] = t; t = hk[i]; hk[i] = hk[j]; hk[j] = t; }
@@ -137,11 +137,6 @@
       for (k = 0; k < l.length; k++) {
         var e = G.E[l[k]]; if (e.dead || (avoidSteps && e.c === 1)) { continue; }
         var v = e.a === u ? e.b : e.a, fac = FAC[e.c]; if (e.c === 3 && (e.f & F_SIDE)) { fac = 1.06; } if (e.f & F_AISLE) { fac = 1.3; } if (lam < 0) { fac = 1; }
-        if (lam >= 0 && opt) {
-          if (opt.breathe && e.c === 3) fac *= 4;
-          if (opt.vision && e.c >= 2 && !(e.f & F_SIDE)) fac *= 5;
-          if (opt.vision && e.f & F_CROSS) fac *= (e.f & 32 ? 1 : 2) * (e.f & 16 ? 1 : 1.5);
-        }
         var w = e.len * fac; if (lam > 0) { w *= 1 + lam * (1 - edgeShade(G, l[k], scene, sun)); } if (used && used[l[k]]) { w *= 1.35; }
         if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = l[k]; push(v, dist[v]); }
       }
@@ -186,20 +181,14 @@
     var out = [], seen = {}, base = 0;
     LAMS.forEach(function (lam) {
       if (lam > 0 && sun.el < 5) { return; }
-      var es = pathFor(G, lam, opt && opt.avoidSteps, scene, sun, null, opt); if (!es) { return; }
+      var es = pathFor(G, lam, opt && opt.avoidSteps, scene, sun, null); if (!es) { return; }
       add(es);
     });
-    if (out.length === 1) { var used = {}; out[0].es.forEach(function (e) { used[e] = 1; }); var alt = pathFor(G, 0.3, opt && opt.avoidSteps, scene, sun, used, opt); if (alt) { add(alt, 1.35); } }
+    if (out.length === 1) { var used = {}; out[0].es.forEach(function (e) { used[e] = 1; }); var alt = pathFor(G, 0.3, opt && opt.avoidSteps, scene, sun, used); if (alt) { add(alt, 1.35); } }
     function add(es, lim) {
       var k = es.join(','); if (seen[k]) { return; } seen[k] = 1;
       var len = es.reduce(function (s, e) { return s + G.E[e].len; }, 0); if (!base) { base = len; } if (len > base * (lim || 1.7)) { return; }
-      var d = describe(G, es); d.es = es;
-      d.barrier = es.reduce(function (sum, id) {
-        var e = G.E[id];
-        return sum + (opt && opt.breathe && e.c === 3 ? e.len : 0)
-          + (opt && opt.vision && e.c >= 2 && !(e.f & F_SIDE) ? e.len : 0)
-          + (opt && opt.vision && (e.f & F_CROSS) ? ((e.f & 16 ? 0 : 30) + (e.f & 32 ? 0 : 40)) : 0);
-      }, 0); d.lenM = len; out.push(d);
+      var d = describe(G, es); d.es = es; d.lenM = len; out.push(d);
     }
     return out;
   }

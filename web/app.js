@@ -134,10 +134,10 @@
   }
   // every walk worth comparing at this hour, for someone who can or cannot use stairs
   function liveRoutes(sun, noStairs) {
-    var d = st.data, l = d.G ? ST.routes(d.G, d.scene, sun, { avoidSteps: noStairs, breathe:breathe, vision:!!st.needs.vision }) : [];
+    var d = st.data, l = d.G ? ST.routes(d.G, d.scene, sun, { avoidSteps: noStairs }) : [];
     l.forEach(function (r) { r.stepFree = noStairs ? 'mapped' : (r.stairs ? false : undefined); });
     if (d.extra.length && (noStairs || !l.length)) { l = d.extra.map(function (r) { return Object.assign({}, r); }).concat(l); }
-    l.forEach(function (r) { var t = r.turns; r.prof = W.routeProfile(r.pts, d.scene, sun); r.prof.turns = t; r.prof.benchGap=benchGap(r.prof); r.prof.stops = thin(r.prof.stops); });
+    l.forEach(function (r) { var t = r.turns; r.prof = W.routeProfile(r.pts, d.scene, sun); r.prof.turns = t; r.prof.stops = thin(r.prof.stops); });
     return l;
   }
   // one place to rest every 90 m or so is enough on the map and in the directions; benches, water and malls come first
@@ -159,7 +159,7 @@
       var n = st.needs;
       if (MOBILE[p.age]) { p.avoidSteps = true; }
       if (n.restOften) { p.restGap = n.restGap || 200; }
-      p.ratings=ratings; p.limits=limits; p.unknown=!!(st.data && st.data.degraded); p.turnW = n.calm ? 1.2 : (n.vision ? 0.6 : 0.25);
+      p.turnW = n.calm ? 1.2 : (n.vision ? 0.6 : 0.25);
     }
     return p;
   }
@@ -168,7 +168,7 @@
     if (st.wx === 'live') { var n = new Date(Date.now() + 4 * 3600000); return W.sunFor(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), hour, lat, lon); }
     return W.sunFor(2026, MONTH_IDX[st.month], 15, hour, lat, lon);
   }
-  function envAt(hour) { var base = (st.wx === 'live' && st.wxData) ? S.envFrom(st.wxData.temp[hour], st.wxData.rh[hour], 'live') : S.climate(hour, st.month); return future ? S.envFrom(base.temp+2, base.rh, 'scenario') : base; }
+  function envAt(hour) { return (st.wx === 'live' && st.wxData) ? S.envFrom(st.wxData.temp[hour], st.wxData.rh[hour], 'live') : S.climate(hour, st.month); }
   function wxLabel() { return (st.wx === 'live' && st.wxData) ? 'Open-Meteo forecast for today' : 'Typical ' + S.MONTH_NAMES[st.month] + ' profile'; }
   // ------------------------------------------------------------------ planning
   function tripKey() { return [st.from.lat, st.from.lon, st.to.lat, st.to.lon].map(function (x) { return x.toFixed(4); }).join(','); }
@@ -216,15 +216,14 @@
     if (demo) { d = W.district(); pj = W.projector(W.DIST.lat, W.DIST.lon); scene = d.scene; sun = sunAt(W.DIST.lat, W.DIST.lon, st.hour); routes = demoRoutes(st.age, sun, env); }
     else { if (!st.data) { return; } pj = st.data.pj; scene = st.data.scene; sun = sunAt(st.from.lat, st.from.lon, st.hour);
       routes = liveRoutes(sun, needsStepFree()); }
-    if (demo) { routes.forEach(function (r) { r.prof.benchGap=benchGap(r.prof); r.prof.turns = pathTurns(r.pts); if (MOBILE[st.age]) { r.stepFree = true; } }); }
+    if (demo) { routes.forEach(function (r) { r.prof.turns = pathTurns(r.pts); if (MOBILE[st.age]) { r.stepFree = true; } }); }
     if (!routes.length) { toast('No walking route was found between these places. Try a place nearby, or move the start.', { err: true }); st.res = null; drawMap(); if (st.screen === 'route' || st.screen === 'go') { go('pick'); } return; }
     var p = person(), pk = W.pickWalk(routes, env, sun, p, st.accept), cmp = W.compareWalk(env, sun, p, routes, st.accept);
-    if(pk.noMatch)cmp.reasons=["No candidate matches all limits."]; else if(ratings.length>=3 || Object.keys(limits).length || breathe || st.needs.vision) cmp.reasons=["Darb compares eligible candidates using estimated exposure, walking time, rest gaps and mapped road features."];
     var rest = routes.map(function (r, i) { return i; }).filter(function (i) { return i !== pk.shortIdx && i !== pk.safeIdx; }).sort(function (a, b) { return pk.info[a].strain.score - pk.info[b].strain.score; });
     var order = [pk.safeIdx]; if (pk.shortIdx !== pk.safeIdx) { order.push(pk.shortIdx); } order = order.concat(rest);
     var alt = null, everyone = function () { return PEOPLE.map(function (q) {
       var rr = demo ? demoRoutes(q.key, sun, env) : (!!MOBILE[q.key] === needsStepFree() ? routes : (alt = alt || liveRoutes(sun, !!MOBILE[q.key]))), pp = person(q.key); if (demo) { rr.forEach(function (r) { r.prof.turns = pathTurns(r.pts); }); }
-      if(!rr.length)return {name:q.name+" · unavailable",time:0,shade:0,strain:{label:"unknown"}}; var k = W.pickWalk(rr, env, sun, pp, st.accept);
+      var k = W.pickWalk(rr, env, sun, pp, st.accept);
       return { key: q.key, name: q.name, color: q.color, idx: k.safeIdx, time: k.info[k.safeIdx].time, strain: k.info[k.safeIdx].strain, shade: rr[k.safeIdx].prof.shadeFrac };
     }); };
     var keep = st.keepSel ? st.sel : null; st.keepSel = false;
@@ -234,7 +233,7 @@
   }
   function announce() {
     var R = st.res, inf = R.pk.info[st.sel], p = R.routes[st.sel].prof;
-    var msg = (R.demo?'Fictional route. ':'')+(inf.failures.length?'Outside limits: '+inf.failures.join(', ')+'. ':'') + (future?'Simulated 2056. ':'') + rname(st.sel) + ': ' + r0(inf.time) + ' minutes, ' + r0(100 * p.shadeFrac) + ' percent in shade, heat strain ' + inf.strain.label + '. ' + W.PROMPTS[R.cmp.level].en;
+    var msg = rname(st.sel) + ': ' + r0(inf.time) + ' minutes, ' + r0(100 * p.shadeFrac) + ' percent in shade, heat strain ' + inf.strain.label + '. ' + W.PROMPTS[R.cmp.level].en;
     $('announce').textContent = msg;
     if (st.a11y.voice && !st.quiet && st.screen !== 'go') { clearTimeout(announce.t); announce.t = setTimeout(function () { say(msg); }, 500); }
     if (st.a11y.alerts) { buzz([120]); }
@@ -243,7 +242,7 @@
   // ------------------------------------------------------------------ results panel
   var TYPES = { bench: ['B', 'Bench or shelter'], shelter: ['B', 'Bench or shelter'], mall: ['C', 'Cool place indoors'], cafe: ['C', 'Cool place indoors'], cool: ['C', 'Cool place indoors'], water: ['W', 'Drinking water'], park: ['P', 'Park'] };
   function rname(i) {
-    var R = st.res, pk = R.pk; if(pk.noMatch)return 'Option '+(R.order.indexOf(i)+1);
+    var R = st.res, pk = R.pk;
     if (i === pk.safeIdx) { return pk.safeIdx === pk.shortIdx ? 'Best route' : 'Darb\u2019s route'; }
     if (i === pk.shortIdx) { return 'Shortest route'; }
     return 'Option ' + (R.order.indexOf(i) + 1);
@@ -303,7 +302,6 @@
         ((b.h % 3 === 0) ? '<text x="' + (k * bw + bw / 2) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="11" fill="currentColor">' + fmtH(b.h) + '</text>' : '');
     }).join('') + '</svg>';
     var now = bars.filter(function (b) { return b.h === st.hour; })[0];
-    if(!now) return '<div class="chart">'+svg+'<p>Daytime comparison only.</p></div>';
     return '<div class="chart">' + svg + '<p class="cap">Lowest strain around <b>' + fmtH(best.h) + '</b> (' + best.label + '). At ' + fmtH(st.hour) + ' it is <b class="lvl ' + now.label + '">' + now.label + '</b> for this route.</p></div>';
   }
   function stepNote() {
@@ -400,17 +398,13 @@
     if (fresh) { trace(cas); }
     shadeRuns(R, sel).forEach(function (run, i) { var ln = L.polyline(run.pts, { color: run.sh ? cSh : cSu, weight: 8, lineCap: 'butt', lineJoin: 'round' }).addTo(G.sel); if (fresh && ln._path) { ln._path.style.cssText = 'opacity:0;transition:opacity .35s ' + (0.15 + Math.min(1, i * 0.04)) + 's'; requestAnimationFrame(function () { requestAnimationFrame(function () { ln._path.style.opacity = 1; }); }); } });
     // shadows
-    if (st.layers.shadow || raised) {
+    if (st.layers.shadow) {
       var bb = bounds.pad(0.08), n = 0, sc = R.scene, sun = R.sun;
       for (var k = 0; k < sc.bld.length && n < 2500; k++) {
         var b = sc.bld[k], c0 = inv(b.p[0][0], b.p[0][1]); if (!bb.contains(c0)) { continue; }
         var poly = W.shadowPoly(b, sun); if (poly.length < 3) { continue; } n++;
-        L.polygon(poly.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, stroke: false, fillColor: D ? '#000' : '#16324f', fillOpacity: !st.layers.shadow ? 0 : D ? 0.5 : 0.26, interactive: false }).addTo(G.shadow);
-        if (raised && n<=550) {
-          var z=Math.min(16,(b.h||12)*0.32), roof=b.p.map(function(q){return inv(q[0]+z*.42,q[1]+z);});
-          L.polygon(b.p.map(function(q){return inv(q[0],q[1]);}).concat(roof.slice().reverse()),{renderer:canvasR,interactive:false,stroke:false,fillColor:'#58727a',fillOpacity:.72}).addTo(G.shadow);
-          L.polygon(roof,{renderer:canvasR,interactive:false,color:'#899e9d',weight:1,fillColor:D?'#506265':'#fff9ef',fillOpacity:.95}).addTo(G.shadow);
-        } else if (R.demo) { L.polygon(b.p.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, color: D ? '#3f6d6e' : '#b9914b', weight: 1, fillColor: D ? '#31585a' : '#e3c68e', fillOpacity: 0.9, interactive: false }).addTo(G.shadow); }
+        L.polygon(poly.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, stroke: false, fillColor: D ? '#000' : '#16324f', fillOpacity: D ? 0.5 : 0.26, interactive: false }).addTo(G.shadow);
+        if (R.demo) { L.polygon(b.p.map(function (q) { return inv(q[0], q[1]); }), { renderer: canvasR, color: D ? '#3f6d6e' : '#b9914b', weight: 1, fillColor: D ? '#31585a' : '#e3c68e', fillOpacity: 0.9, interactive: false }).addTo(G.shadow); }
       }
     }
     // trees
@@ -594,7 +588,7 @@
   function go(s) { if (location.hash !== '#' + s) { location.hash = s; } else { show(); } }
   function show() {
     var s = (location.hash || '#home').slice(1); if (!TITLES[s]) { s = 'home'; }
-    if ((s === 'route' || s === 'go') && (!st.res || st.sel==null)) { s = st.to ? 'pick' : 'home'; }
+    if ((s === 'route' || s === 'go') && !st.res) { s = st.to ? 'pick' : 'home'; }
     if (s === 'home' || s === 'route' || s === 'pick') { lastMain = s; }
     var was = st.screen; st.screen = s;
     var stage = $('stage'), fwd = ORDER.indexOf(s) >= ORDER.indexOf(was); stage.classList.remove('fwd', 'back'); if (was !== s) { void stage.offsetWidth; stage.classList.add(fwd ? 'fwd' : 'back'); }
@@ -604,12 +598,11 @@
     if (s !== 'pick') { setPicking(null); }
     if (s === 'pick') { renderPlaces(); }
     document.body.setAttribute('data-screen', s);
-    if (s === 'go' && (st.sel==null || st.res.pk.info[st.sel].failures.length)){go('route');return;} if (s === 'go') { setTimeout(function(){if(st.screen==='go')navStart();}, 80); } else if (NAV) { navStop(); }
+    if (s === 'go') { setTimeout(navStart, 80); } else if (NAV) { navStop(); }
     if (s === 'route' && was === 'go' && 'speechSynthesis' in window) { speechSynthesis.cancel(); }
     if (s === 'home') { renderHome(); }
     syncControls();
     if (map) { setTimeout(function () { map.invalidateSize({ animate: false }); if (st.res && (s === 'route' || s === 'go')) { st.fit = s === 'route'; drawMap.sig = s === 'route' ? '' : drawMap.sig; scheduleDraw(); } }, 60); }
-    
     if (was && was !== s) { $('h1').focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
   function finish(tok) { if (tok !== st.token) { return; } busy(false); compute(); if (st.res && (st.screen === 'home' || st.screen === 'pick')) { go('route'); } }
@@ -692,7 +685,7 @@
 
   // ================================================================== examples
   function startExample(k, keepProfile) {
-    ratings=[]; var e = EXAMPLES[k]; st.ex = k; st.month = e.month; st.hour = e.hour; st.wx = 'month'; st.wxData = null; st.sel = null;
+    var e = EXAMPLES[k]; st.ex = k; st.month = e.month; st.hour = e.hour; st.wx = 'month'; st.wxData = null; st.sel = null;
     if (!keepProfile) { st.age = e.age; st.sens = e.sens; st.needs = Object.assign({ vision: 0, hearing: false, calm: false, restOften: false, restGap: 0 }, e.needs || {}); applyNeedsToDisplay(); }
     if (e.demo) {
       setMode('demo'); var d = W.district(), pj = W.projector(W.DIST.lat, W.DIST.lon), a = d.id['0,0'], b = d.id['5,4'];
@@ -716,7 +709,7 @@
     var R = st.res, c = R.cmp, i = st.sel, r = R.routes[i], pk = R.pk, inf = pk.info[i], p = r.prof, s = inf.strain;
     var short = pk.info[pk.shortIdx], safe = pk.info[pk.safeIdx], deg = !R.demo && st.data && st.data.degraded;
     var verdict = deg ? 'Shade could not be loaded right now, so these routes are not ranked by shade.' : (c.same ? 'The shortest walk is also the easiest on your body.' : '');
-    if (Object.keys(limits).length || breathe || st.needs.vision) verdict='Estimates only. Check access before leaving.'; else if (i !== pk.safeIdx) { verdict = 'This is ' + (i === pk.shortIdx ? 'the shortest route' : 'another option') + '. Darb recommends the ' + (pk.safeIdx === pk.shortIdx ? 'shortest' : 'shadier') + ' one.'; }
+    if (i !== pk.safeIdx) { verdict = 'This is ' + (i === pk.shortIdx ? 'the shortest route' : 'another option') + '. Darb recommends the ' + (pk.safeIdx === pk.shortIdx ? 'shortest' : 'shadier') + ' one.'; }
     var stairs = r.stepFree === true ? 'No stairs' : (r.stepFree === 'mapped' ? 'No stairs on the map' : (MOBILE[st.age] ? 'Stairs not checked' : ''));
     var when = st.wx === 'live' ? 'Today, ' + fmtH(st.hour) : S.MONTH_NAMES[st.month] + ', ' + fmtH(st.hour);
     var h = '<section class="rc" aria-label="Route summary"><span class="to">' + esc(st.to.name) + '</span>' +
@@ -734,18 +727,18 @@
     $('route-card').innerHTML = h;
     $('others').innerHTML = R.order.map(function (k) {
       var q = R.routes[k], f = pk.info[k];
-      return '<button type="button" class="rt" data-route="' + k + '" aria-pressed="' + (k === i) + '"><span class="nm">' + esc(rname(k)) + '</span><span class="tm">' + r0(f.time) + ' min</span><span class="tags">' + (f.failures.length ? 'Outside limits · '+f.failures.join(', ') : routeTags(k)) + '</span><span class="sb">' + (deg?'?':r0(100 * q.prof.shadeFrac)) + '% shade &middot; ' + q.prof.stops.length + ' rest places &middot; heat ' + f.strain.label.toLowerCase() + '</span></button>';
+      return '<button type="button" class="rt" data-route="' + k + '" aria-pressed="' + (k === i) + '"><span class="nm">' + esc(rname(k)) + '</span><span class="tm">' + r0(f.time) + ' min</span><span class="tags">' + routeTags(k) + '</span><span class="sb">' + r0(100 * q.prof.shadeFrac) + '% shade &middot; ' + q.prof.stops.length + ' rest places &middot; heat ' + f.strain.label.toLowerCase() + '</span></button>';
     }).join('');
     if (!$('timechart').hidden) { $('timechart').innerHTML = whenChart(R, i); }
     var why = '<ul>' + c.reasons.concat(needReasons(R, i)).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     why += '<div id="why-all"></div><p class="note">' + qualityText(R) + '</p>';
     $('why').innerHTML = why; fillWhy();
-    R.legs = legsFor(R, i); renderPlanner(R,i,deg);
+    R.legs = legsFor(R, i);
     if (st.step >= R.legs.length) { st.step = 0; }
-    $$('[data-route]').forEach(function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.step = 0; renderResults(); drawMap(); announce(); document.querySelector('[data-route="'+st.sel+'"]').focus(); }; });
+    $$('[data-route]').forEach(function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.step = 0; renderResults(); drawMap(); }; });
     $$('[data-lang]').forEach(function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); if (st.a11y.voice) { say(W.PROMPTS[st.res.cmp.level][st.lang], st.lang); } }; });
     if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
-    if (st.screen === 'go' && NAV && NAV.rerouting) { navStop(); go('route'); toast('Review the new route before restarting.'); }
+    if (st.screen === 'go' && NAV && NAV.rerouting) { setTimeout(renderGo, 50); }
   }
   function fillWhy() {
     var d = document.querySelector('details.more'), R = st.res; if (!d || !d.open || !$('why-all') || !R) { return; }
@@ -805,19 +798,22 @@
     $('navtop').classList.remove('arrived'); $('nv-voice').setAttribute('aria-pressed', String(!!st.a11y.voice)); $('nv-voice').textContent = st.a11y.voice ? 'Voice on' : 'Voice off';
     $('nv-list').innerHTML = NAV.legs.map(function (g, k) { return '<li data-k="' + k + '">' + esc(g.title) + (g.end > g.start ? ' <small>(' + fmtDist(g.end - g.start) + ')</small>' : '') + '</li>'; }).join('');
     map.on('dragstart', navDragged);
-    $('nv-gps').hidden=R.demo || future || !r.steps || !r.steps.length || (needsStepFree()&&!r.stepFree);
-    $('shareNow').hidden=R.demo || future;
-    $('positionText').textContent='';
-    navMode('preview');
+    // GPS if the person is at the route, else a preview walk along it
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        if (!NAV) { return; }
+        var p = R.pj.fwd(pos.coords.latitude, pos.coords.longitude), sn = snap(p[0], p[1]);
+        if (sn.d < 120) { navMode('gps'); } else { navMode('preview'); toast('You are not near this route, so this is a preview walk. Press \u201CUse my GPS\u201D when you are there.', { ms: 7000 }); }
+      }, function () { if (NAV) { navMode('preview'); toast('Your location is not available, so this is a preview walk.', { ms: 6000 }); } }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 });
+    } else { navMode('preview'); }
     navUpdate(0, null, null);
-    if (st.a11y.voice) { say('Preview. ' + NAV.legs[0].title + '. ' + r0(NAV.total) + ' metres to ' + st.to.name + '.'); }
+    if (st.a11y.voice) { say('Starting. ' + NAV.legs[0].title + '. ' + r0(NAV.total) + ' metres to ' + st.to.name + '.'); }
   }
   function navMode(m) {
     if (!NAV) { return; }
-    NAV.fix=null; NAV.mode = m; clearInterval(NAV.timer); if (NAV.watch !== null) { navigator.geolocation.clearWatch(NAV.watch); NAV.watch = null; }
+    NAV.mode = m; clearInterval(NAV.timer); if (NAV.watch !== null) { navigator.geolocation.clearWatch(NAV.watch); NAV.watch = null; }
     $('nv-modetext').textContent = m === 'gps' ? 'Following your GPS' : 'Preview walk';
     $$('.nv-speed, #nv-pause').forEach(function (e) { e.hidden = m === 'gps'; }); $('nv-gps').textContent = m === 'gps' ? 'Preview instead' : 'Use my GPS';
-    if (m === 'gps') NAV.along=0;
     if (m === 'preview') {
       NAV.last = Date.now();
       NAV.timer = setInterval(function () {
@@ -828,14 +824,12 @@
       }, 250);
     } else {
       NAV.watch = navigator.geolocation.watchPosition(function (pos) {
-        if(!NAV || NAV.mode!=='gps')return;
-        var c=pos.coords; NAV.fix=[c.latitude,c.longitude]; NAV.fixTime=pos.timestamp; NAV.accuracy=c.accuracy;
-        var p = NAV.R.pj.fwd(c.latitude, c.longitude), sn = snap(p[0], p[1]);
+        var c = pos.coords, p = NAV.R.pj.fwd(c.latitude, c.longitude), sn = snap(p[0], p[1]);
         if (sn.d > 35 && c.accuracy < 60) { NAV.off++; } else { NAV.off = 0; }
         if (NAV.off >= 3) { navReroute(c.latitude, c.longitude); return; }
         var along = Math.max(NAV.along - 10, sn.along);   // never jump far backwards
         navUpdate(along, { x: p[0], y: p[1] }, c.accuracy, (c.heading !== null && !isNaN(c.heading) && c.speed > 0.3) ? c.heading : pointAt(along).hd);
-      }, function () { if(NAV)NAV.fix=null; toast('Lost your GPS signal. Trying again.', { err: true }); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+      }, function () { toast('Lost your GPS signal. Trying again.', { err: true }); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
     }
   }
   function navReroute(lat, lon) {
@@ -884,9 +878,9 @@
     if (g) {
       [[200, 'In ' + fmtDist(200) + ', '], [60, 'Soon, '], [15, '']].forEach(function (th) {
         var key = nextI + ':' + th[0];
-        if (dist <= th[0] && dist > (th[0] === 200 ? 60 : th[0] === 60 ? 15 : -10) && !NAV.said[key]) {
-          NAV.said[key] = 1; var line = 'In '+fmtDist(dist)+', ' + g.title.charAt(0).toLowerCase() + g.title.slice(1) + '.';
-          if (th[0] === 15) { line = g.title + '.'; if (st.a11y.alerts) { buzz(/left/i.test(g.title)?[100,90,100]:/right/i.test(g.title)?[400]:[180,90,180]); } }
+        if (dist <= th[0] && dist > (th[0] === 15 ? -10 : 15) && !NAV.said[key]) {
+          NAV.said[key] = 1; var line = th[1] + g.title.charAt(0).toLowerCase() + g.title.slice(1) + '.';
+          if (th[0] === 15) { line = g.title + '.'; if (st.a11y.alerts) { buzz([200, 100, 200]); } }
           if (st.a11y.voice) { say(line.charAt(0).toUpperCase() + line.slice(1)); }
           $('announce').textContent = line;
         }
@@ -902,7 +896,7 @@
     $('nv-steps').setAttribute('aria-expanded', 'false');
     if ('speechSynthesis' in window) { speechSynthesis.cancel(); }
   }
-  function renderGo() { if (st.screen === 'go') { navStart(); } }
+  function renderGo() { if (st.screen === 'go') { var wasGps = NAV && NAV.mode === 'gps'; navStart(); if (wasGps) { navMode('gps'); } } }
   function bindNav() {
     $('nv-exit').onclick = function () { navStop(); go('route'); };
     $('nv-center').onclick = function () { if (!NAV) { return; } NAV.follow = true; $('nv-center').hidden = true; navUpdate(NAV.along, null, null); };
@@ -911,7 +905,7 @@
       if (!NAV) { return; } var r = null; NAV.legs.forEach(function (x) { if (x.kind === 'rest' && x.start > NAV.along - 5 && !r) { r = x; } });
       if (!r) { toast('There is no place to rest further along this route.', { err: true }); return; }
       var ll = NAV.R.pj.inv(r.x, r.y); NAV.follow = false; $('nv-center').hidden = false; map.setView(ll, 19, { animate: !st.a11y.motion });
-      var msg = (NAV.mode==='preview'?'Preview. ':'') + r.title.replace(' nearby', '') + ' in ' + fmtDist(Math.max(0, r.start - NAV.along)) + ' along your route.'; toast(msg); if (st.a11y.voice) { say(msg); }
+      var msg = r.title.replace(' nearby', '') + ' in ' + fmtDist(Math.max(0, r.start - NAV.along)) + ' along your route.'; toast(msg); if (st.a11y.voice) { say(msg); }
     };
     $('nv-steps').onclick = function () { var open = this.getAttribute('aria-expanded') !== 'true'; this.setAttribute('aria-expanded', String(open)); $('navsteps').hidden = !open; };
     $('nv-help').onclick = function () { openDlg('dlg-help', $('nv-help')); };
@@ -1224,161 +1218,7 @@
   }
 
   // ================================================================== start
-  // Planner controls. Limits are session-only and applied before ranking.
-  var ratings = [], limits = {}, future = false, breathe = false, raised = false, arabic = false;
-  function panel(title, body) {
-    $('toolTitle').textContent = title;
-    $('toolBody').innerHTML = body;
-    if (!$('tools').open) $('tools').showModal();
-  }
-  function limitPanel() {
-    panel('Personal limits', '<p>Leave blank for no limit. Estimates use mapped paths and benches. Access and seating are unverified.</p><form id="rules">' +
-      [['sun','Total direct sun (minutes)'],['gap','Longest gap between benches (m)'],['length','Total route (m)']].map(function(x){
-        return '<label>'+x[1]+'<input type="number" min="0" step="any" name="'+x[0]+'" value="'+(limits[x[0]] == null ? '' : limits[x[0]])+'"></label>';
-      }).join('')+'<label><input type="checkbox" name="air" '+(breathe?'checked':'')+'> Breathing · prefer smaller roads</label><button class="pill" type="button" id="preset">Try 3 min / 150 m / 400 m</button> <button class="pill primary">Apply limits</button></form>');
-    var f = $('rules');
-    $('preset').onclick = function(){['sun','gap','length'].forEach(function(k,i){f.elements.namedItem(k).value=[3,150,400][i];});};
-    f.onsubmit = function(e){
-      e.preventDefault(); limits = {};
-      ['sun','gap','length'].forEach(function(k){var v=f.elements.namedItem(k).value; if(v!=='') limits[k]=Number(v);});
-      breathe=f.elements.namedItem('air').checked; $('tools').close(); recompute();
-      if(st.res && st.sel!=null) go('route'); else toast('Saved for this session');
-    };
-  }
-  function benchGap(p) {
-    var last=0, gap=0;
-    p.stops.filter(function(x){return x.type==='bench';}).sort(function(a,b){return a.at-b.at;}).forEach(function(x){gap=Math.max(gap,x.at-last);last=x.at;});
-    return Math.max(gap,p.lenM-last);
-  }
-  function later(R) {
-    if(!R.demo && st.data.degraded) return null;
-    var who=person();
-    for(var h=st.hour+1; h<=19; h++){
-      var sun=sunAt(R.demo?W.DIST.lat:st.from.lat,R.demo?W.DIST.lon:st.from.lon,h), env=envAt(h);
-      var options=R.routes.map(function(r){
-        var p=W.routeProfile(r.pts,R.scene,sun); p.benchGap=benchGap(p);
-        return Object.assign({},r,{prof:p});
-      });
-      var pk=W.pickWalk(options,env,sun,who,st.accept);
-      if(!pk.noMatch && (R.pk.noMatch || pk.info[pk.safeIdx].strain.score+1<R.pk.info[st.sel].strain.score)) return h;
-    }
-    return null;
-  }
-  function insights(){
-    if(!st.res || st.sel==null || st.screen!=='route') return panel('City insights','<p>Plan a walk first. Inspect exposure, benches and crossing data along that route.</p><button class="pill" id="tryCity">Try a July walk</button>');
-    var R=st.res, r=R.routes[st.sel], p=r.prof, run=0, end=0, max=0;
-    p.samples.forEach(function(q){run=q.s<.5?run+q.len:0;if(run>max){max=run;end=q.at+q.len/2;}});
-    var edges=(r.es||[]).map(function(k){return st.data.G.E[k];}).filter(function(e){return e.f&2;});
-    panel('City insights','<p>'+(R.demo?'Fictional district':'Selected corridor only')+' · '+esc(st.to.name)+'</p>'+
-      (!R.demo && st.data.degraded?'No exposure data available.':'<h3>Shade priority</h3><p>'+(max? r0(max)+' m of continuous exposure starting around '+r0(end-max)+' m from the start. Check this section for shade structures.':'No exposed stretch modelled.')+'</p><h3>Seating</h3><p>Largest estimated bench gap: '+Math.ceil(p.benchGap)+' m.</p>')+
-      '<h3>Crossing data</h3><p>'+edges.length+' mapped crossing segments · '+edges.filter(function(e){return e.f&32;}).length+' signal tags · '+edges.filter(function(e){return e.f&16;}).length+' tactile tags. Missing tags mean unknown. This is a field audit shortlist.</p>');
-  }
-  function share(){
-    var gps=NAV && NAV.mode==='gps' && Date.now()-NAV.fixTime<30000 && NAV.fix, r=st.res, info=r.pk.info[st.sel];
-    if(info.failures.length || future || r.demo) return;
-    var now=new Date(), mins=gps?(NAV.total-NAV.along)/NAV.pace/60:info.time;
-    function time(t){return new Date(t).toLocaleTimeString('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit'});}
-    var msg=(gps?'GPS snapshot (accuracy about '+Math.ceil(NAV.accuracy)+' m) at ':'Illustrative ETA if leaving at ')+time(now)+' UAE time. Destination: '+st.to.name+'. Estimated arrival '+time(+now+60000*mins)+' UAE time.'+(gps?' https://maps.google.com/?q='+gps.join(','):'');
-    if(openD)closeDlg();
-    panel('Share an estimate','<p>'+esc(msg)+'</p><p>One-time message only. No live tracking.</p><a class="pill" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(msg)+'">Review in WhatsApp</a>');
-  }
-  function locate(){
-    if(!NAV)return;
-    var ll=NAV.fix, line='No current GPS fix. Preview positions are simulated.';
-    if(ll && NAV.mode==='gps' && Date.now()-NAV.fixTime<30000){
-      var near=LANDMARKS.map(function(x){return {name:x.name,d:haversine(ll[0],ll[1],x.lat,x.lon)};}).sort(function(a,b){return a.d-b.d;})[0];
-      line='GPS accuracy about '+Math.ceil(NAV.accuracy)+' m. '+(near.d<1000?fmtDist(near.d)+' straight line from '+near.name:'No nearby landmark in the local list. Coordinates '+ll.map(function(x){return x.toFixed(5);}).join(', '));
-    }
-    $('positionText').textContent=line; if(st.a11y.voice)say(line);
-  }
-  function report(){
-    panel('Flag an issue','<label>What changed?<select id="issue"><option>No ramp</option><option>Broken pavement</option><option>Bench removed</option></select></label><label>Where on this walk?<input id="spot" placeholder="Street or landmark"></label><button class="pill" id="copyIssue">Prepare report</button><p id="draft" role="status"></p>');
-    $('copyIssue').onclick=function(){
-      var msg=$('issue').value+' near '+$('spot').value+' on the route to '+st.to.name+'. Please verify.';
-      $('draft').textContent=msg+' — Draft only. No map changes.';
-      if(navigator.share)navigator.share({text:msg}).catch(function(){});
-    };
-  }
-  function renderPlanner(R,i,deg){
-    var pk=R.pk, f=pk.info[i], r=R.routes[i], fail=f.failures.length, ar=arabic;
-    function t(en,a){return ar?a:en;}
-    var ids=[pk.shortIdx,pk.safeIdx];
-    function row(label,get){
-      return '<tr><th scope="row">'+label+'</th>'+ids.map(function(k){return '<td>'+get(R.routes[k].prof,pk.info[k])+'</td>';}).join('')+'</tr>';
-    }
-    var msg=pk.noMatch?t('No route found within your limits','لم نجد مساراً ضمن حدودك'):fail?t('Outside your limits','يتجاوز حدودك'):t('Selected walk','المسار المختار');
-    $('summary').dir=ar?'rtl':'ltr'; $('summary').lang=ar?'ar':'en';
-    $('summary').innerHTML='<div class="strip"><button class="pill" id="scenario" aria-pressed="'+future+'">'+t('2056 scenario','سيناريو ٢٠٥٦')+'</button><button class="pill" id="depth" aria-pressed="'+raised+'">'+t('Raised buildings','مبانٍ مجسّمة')+'</button></div>'+
-      (future?'<p class="notice">'+t('What if air temperature rose 2°C? Humidity and streets unchanged. Illustration only.','افتراض زيادة درجتين مع ثبات الرطوبة والشوارع. مثال توضيحي فقط.')+'</p>':'')+
-      '<p class="ends">'+(R.demo?'Fictional district · ':'')+esc(st.from.name)+' → '+esc(st.to.name)+'</p><h2>'+msg+'</h2>'+
-      (fail?'<p class="notice">'+esc(f.failures.join(' · '))+'. '+t('Try a shorter walk, a closer drop-off or accessible transport.','جرّب نقطة نزول أقرب أو وسيلة نقل مهيأة.')+'</p>':'')+
-      '<table><caption>'+t('Route estimates','تقديرات المسار')+'</caption><thead><tr><th></th><th scope="col">'+t('Fastest','الأسرع')+'</th><th scope="col">'+(pk.noMatch?'—':t('Darb','درب'))+'</th></tr></thead><tbody>'+
-      row(t('Minutes','الدقائق'),function(p,j){return r1(j.time);})+
-      row(t('Distance','المسافة'),function(p){return Math.ceil(p.lenM)+' m';})+
-      row(t('Sun · min','الشمس بالدقائق'),function(p,j){return deg?'?':r1(j.strain.sunMin);})+
-      row(t('Shade','الظل'),function(p){return deg?'?':r0(100*p.shadeFrac)+'%';})+
-      row(t('Rest places','أماكن الراحة'),function(p){return deg?'?':p.stops.length;})+
-      row(t('Bench gap','بين المقاعد'),function(p){return deg?'?':Math.ceil(p.benchGap)+' m';})+
-      '</tbody></table><p>'+t('Heat','الحرارة')+' · '+r0(R.env.temp)+'°C · '+esc(W.PROMPTS[R.cmp.level][ar?'ar':'en'])+'</p>'+
-      '<p class="notice">'+t('Kerbs, crossings and access are unverified. GPS cannot detect obstacles. Keep using your mobility aids.','الأرصفة والمعابر غير مؤكدة. لا يكشف GPS العوائق. استمر باستخدام وسائل المساعدة.')+'</p>'+
-      '<button class="pill" id="later">'+t('Check later times','ابحث عن وقت لاحق')+'</button> <button class="pill" id="flag">'+t('Report issue','إبلاغ')+'</button> <button class="pill" id="sendEta">'+t('Share ETA','شارك وقت الوصول')+'</button><p id="airResult" role="status"></p>';
-    if(pk.noMatch) $('summary').querySelectorAll('td:last-child').forEach(function(c){c.textContent='—';});
-    $('scenario').onclick=function(){future=!future;recompute();$('scenario').focus();};
-    $('depth').onclick=function(){raised=!raised;this.setAttribute('aria-pressed',String(raised));drawMap();};
-    $('later').onclick=function(){
-      var h=later(R);
-      if(h==null){toast('No better match found through 7 pm. Try accessible transport.');return;}
-      this.textContent='Try '+fmtH(h)+' · recheck route';this.onclick=function(){st.hour=h;recompute();$('later').focus();};
-    };
-    $('flag').onclick=report; $('sendEta').onclick=share; $('sendEta').hidden=!!fail||future||R.demo;
-    if(!deg && !fail){
-      var box=document.createElement('details');
-      box.innerHTML='<summary>Learn my preferences · '+ratings.length+' ratings</summary><p>Rate this route for this session. After three distinct examples, a nearest-neighbour model gently adjusts ranking within your limits. No medical prediction.</p><button id="like" class="pill">Fits me</button> <button id="avoid" class="pill">Poor fit</button> <button id="clearRatings" class="pill">Reset</button>';
-      $('summary').appendChild(box);
-      function rate(y){
-        ratings=ratings.filter(function(x){return x.x.join()!==f.features.join();});
-        if(y==null) ratings=[]; else ratings.push({x:f.features,y:y});
-        recompute();$('limitOpen').focus();toast(ratings.length+' examples. '+(ratings.length>=3?'Preference learning active.':'Rate three distinct routes to activate.'));
-      }
-      $('like').onclick=function(){rate(1);};$('avoid').onclick=function(){rate(0);};$('clearRatings').onclick=function(){rate(null);};
-    }
-    $('directions').innerHTML=R.legs.map(function(l){return '<li>'+esc(l.title)+' · '+fmtDist(l.start)+' from start</li>';}).join('');
-    $('t-start').disabled=!!fail;
-    $('t-start').querySelector('strong').textContent=t('Preview route','معاينة المسار');
-    $('t-start-sub').textContent=fail?'Choose a matching option':r.steps && r.steps.length?'Step-by-step directions':'Exposure preview only · no turn data';
-    $('route-card').hidden=!!fail;
-    $('t-say').disabled=!!fail; $('t-time').disabled=!!fail; $('timechart').hidden=!!fail || $('t-time').getAttribute('aria-expanded')!=='true'; document.querySelector('details.more').hidden=!!fail;
-    $('others').hidden=false; $('t-others').setAttribute('aria-expanded','true');
-    if(breathe && !R.demo){
-      var el=$('airResult');el.textContent='Checking regional air quality…';
-      fetchJSON('https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+st.from.lat.toFixed(1)+'&longitude='+st.from.lon.toFixed(1)+'&current=us_aqi,dust',{},6000).then(function(x){
-        var a=x.current;if(!Number.isFinite(a.us_aqi))throw Error();
-        el.textContent='CAMS / Open-Meteo · area now, US AQI '+a.us_aqi+(a.us_aqi>100?' · elevated':'')+' · dust '+(a.dust==null?'unknown':a.dust+' µg/m³')+'. Road type is a traffic proxy.';
-      }).catch(function(){el.textContent='Air data unavailable. Road preference still applies to local graph routes.';});
-    }
-  }
   function init() {
-    $('sample').onclick=function(){startExample(4);};
-    $('audio').onclick=function(){
-      st.a11y.voice=true;delete st.auto.voice;applyA11y();
-      $('t-speak').focus();say('Audio enabled. Choose Speak to say a destination or Pick a place to type. Directions cannot detect obstacles or verify crossings.');
-    };
-    $('city').onclick=function(){insights();if($('tryCity'))$('tryCity').onclick=function(){$('tools').close();startExample(4);};};
-    $('arabic').onclick=function(){
-      arabic=!arabic;st.lang=arabic?'ar':'en';this.textContent=arabic?'English':'العربية';
-      ['Plan a walk','Choose a destination or try a route without sharing your location.','Try a July walk','Audio first','Personal limits','Written directions','City insights'].forEach(function(v,i){
-        document.querySelector(['.intro h2','.intro p','#sample','#audio','#limitOpen','#itinerary summary','#city'][i]).textContent=arabic?['خطط لمشوارك','اختر وجهتك أو جرّب مساراً دون مشاركة موقعك','تجربة شهر يوليو','الإرشاد الصوتي','الحدود الشخصية','التعليمات المكتوبة','تحليل المدينة'][i]:v;
-      });
-      document.querySelector('.intro').dir=arabic?'rtl':'ltr';
-      if(st.res && st.sel!=null)renderResults();
-      toast(arabic?'ملخص الرحلة بالعربية. إرشادات التنقل بالإنجليزية.':'English summary');
-    };
-    $('limitOpen').onclick=$('needLimits').onclick=limitPanel;
-    $('where').onclick=locate;$('shareNow').onclick=share;
-    $('nearby').onclick=function(){closeDlg();$('nv-rest').click();};
-    document.querySelector('.skip').onclick=function(e){e.preventDefault();var dest=$('right').offsetWidth?$('right'):$('h1');dest.focus();};
-    document.querySelector('.nav').appendChild($('fab'));
-
     var tr = /^#try-(\d)$/.exec(location.hash);
     if (tr || !location.hash || location.hash === '#') { history.replaceState(null, '', '#home'); }
     initMap(); bindUI(); bindBot(); bindNav();
@@ -1387,7 +1227,7 @@
     syncControls(); renderNotes(); loadWx(); show();
     if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () { /* works without it */ }); }
     fetchJSON('data/real-walks.json', {}, 8000).then(function (j) { $('rw-a').textContent = j.sun[0].toFixed(1); $('rw-b').textContent = j.sun[1].toFixed(1) + ' minutes'; $('rw-c').textContent = Math.round(j.time[1] - j.time[0]); }, function () { /* the written numbers stay */ });
-    mapIndex(); if(location.hash==='#route' && !st.res) startExample(0,true); if (tr && EXAMPLES[+tr[1]]) { startExample(+tr[1]); }
+    mapIndex(); if (tr && EXAMPLES[+tr[1]]) { startExample(+tr[1]); }
     window.__darb = { st: st, compute: compute, startExample: startExample, health: applyHealth, setPlace: setPlace };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }

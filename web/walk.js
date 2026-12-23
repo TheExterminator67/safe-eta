@@ -171,16 +171,6 @@
     return { score: score, rank: rank, label: label(score), effHI: effHI, sunMin: sunMin, timeMin: timeMin };
   }
   // routes: [{ prof, ... }]. accept: extra minutes the person will walk. Returns indices and the comparison.
-  // Optional k-nearest-neighbour preference model. No clinical labels.
-  function preference(samples, point) {
-    if (!samples || samples.length < 3) return null;
-    var nearest = samples.map(function(s){
-      return { d: Math.hypot.apply(null, point.map(function(x,i){return x-s.x[i];})), y:s.y };
-    }).sort(function(a,b){return a.d-b.d;}).slice(0,3);
-    var den=0, sum=0;
-    nearest.forEach(function(n){var w=1/(0.05+n.d);den+=w;sum+=w*n.y;});
-    return sum/den;
-  }
   function pickWalk(routes, env, sun, person, accept) {
     // cost = heat strain, plus a small penalty per turn for people who want simple routes
     var info = routes.map(function (r) { var s = strain(env, r.prof, sun, person); return { strain: s, time: s.timeMin, cost: s.rank + (person.turnW || 0) * Math.min(r.prof.turns || 0, 20) }; });
@@ -188,27 +178,11 @@
     if (!ok.some(Boolean)) { ok = routes.map(function () { return true; }); }
     var short = -1, i;
     for (i = 0; i < routes.length; i++) { if (ok[i] && (short < 0 || info[i].time < info[short].time)) { short = i; } }
-    var eligible = [];
+    var best = short;
     for (i = 0; i < routes.length; i++) {
-      var p = routes[i].prof, lim = person.limits || {}, failures = [];
-      if (person.avoidSteps && routes[i].stepFree === false) failures.push('stairs');
-      if (lim.sun != null && (person.unknown || !(info[i].strain.sunMin <= lim.sun))) failures.push('sun');
-      if (lim.gap != null && (person.unknown || !(p.benchGap <= lim.gap))) failures.push('rest gap');
-      if (lim.length != null && !(p.lenM <= lim.length)) failures.push('distance');
-      info[i].failures = failures;
-      info[i].features = [info[i].time/30, info[i].strain.sunMin/15, p.maxGapM/500, env.hi/50];
-      info[i].preference = preference(person.ratings, info[i].features);
-      if (info[i].preference != null) info[i].cost += 3*(1-info[i].preference);
-      info[i].cost += (routes[i].barrier || 0) / 10;
-      if (!failures.length && ok[i]) eligible.push(i);
+      if (ok[i] && info[i].time <= info[short].time + accept + 1e-9 && (info[i].cost < info[best].cost - 1e-9)) { best = i; }
     }
-    var best = eligible.length ? eligible.reduce(function(a,b){return info[a].time <= info[b].time ? a : b;}) : short;
-    var ceiling = info[best].time + accept;
-    var noMatch = !eligible.length;
-    for (i = 0; i < routes.length; i++) {
-      if (ok[i] && !info[i].failures.length && info[i].time <= ceiling + 1e-9 && (info[i].cost < info[best].cost - 1e-9)) { best = i; }
-    }
-    return { noMatch: noMatch, shortIdx: short, safeIdx: best, info: info };
+    return { shortIdx: short, safeIdx: best, info: info };
   }
 
   function levelFor(env, sunFrac, person) {
@@ -218,7 +192,7 @@
     return 'low';
   }
   var PROMPTS = {
-    low: { en: 'Heat estimate only. Check conditions before leaving.', ar: 'تقدير للحرارة فقط. تحقق من الظروف قبل الانطلاق.', ur: 'یہ پیدل سفر ٹھیک ہے۔ پانی ساتھ رکھیں۔', hi: 'यह पैदल रास्ता ठीक है। पानी साथ रखें।' },
+    low: { en: 'This walk is fine. Carry water.', ar: 'هذا المشوار مناسب. احمل معك الماء.', ur: 'یہ پیدل سفر ٹھیک ہے۔ پانی ساتھ رکھیں۔', hi: 'यह पैदल रास्ता ठीक है। पानी साथ रखें।' },
     high: { en: 'Hot walk. Take the shaded route, rest at the marked stops and drink water.', ar: 'مشوار حار. اتبع الطريق المظلل واسترح في المحطات المحددة واشرب الماء.', ur: 'گرم راستہ ہے۔ سایہ دار راستہ لیں، نشان زدہ جگہوں پر آرام کریں اور پانی پئیں۔', hi: 'गर्म रास्ता है। छायादार रास्ता लें, चिह्नित जगहों पर आराम करें और पानी पिएँ।' },
     severe: { en: 'Extreme heat. If you can, wait or go by car. If you must walk, use the shaded route, stop often and drink water.', ar: 'حرارة شديدة جدًا. إن أمكن فانتظر أو استخدم السيارة. وإن اضطررت للمشي فاتبع الطريق المظلل وتوقف كثيرًا واشرب الماء.', ur: 'شدید گرمی ہے۔ ہو سکے تو انتظار کریں یا گاڑی میں جائیں۔ پیدل جانا ضروری ہو تو سایہ دار راستہ لیں، بار بار رکیں اور پانی پئیں۔', hi: 'भीषण गर्मी है। हो सके तो रुकें या गाड़ी से जाएँ। पैदल जाना ज़रूरी हो तो छायादार रास्ता लें, बार-बार रुकें और पानी पिएँ।' }
   };
