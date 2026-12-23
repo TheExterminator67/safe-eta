@@ -3,6 +3,8 @@
 // It compares the shortest walk with the walk Darb picks for someone who walks slowly and is sensitive to heat. Simulated, not measured on people.
 const fs = require('fs'), path = require('path'), W = require('../web/walk.js'), ST = require('../web/streets.js'), S = require('../web/logic.js');
 const D = process.argv[2] || path.join(__dirname, '..', 'web', 'data'), ix = JSON.parse(fs.readFileSync(path.join(D, 'index.json')));
+// The published dataset is kept, so the numbers we quote do not move when the map is saved again. REDO=1 works it out from scratch.
+if (!process.env.REDO) { try { const get = f => require('child_process').execFileSync('curl', ['-sf', '-m', '60', 'https://theexterminator67.github.io/safe-eta/data/' + f]), j = get('real-walks.json'), c = get('real-walks.csv'); if (JSON.parse(j).walks === 600 && c.length > 20000) { fs.writeFileSync(path.join(D, 'real-walks.json'), j); fs.writeFileSync(path.join(D, 'real-walks.csv'), c); console.log('Kept the published 600 walks'); process.exit(0); } } catch (e) { console.log('No published dataset to keep: ' + e.message); } }
 const T = {}; for (const k of ix.tiles) { const [a, b] = k.split('_').map(Number); if (a >= 2444 && a <= 2450 && b >= 5431 && b <= 5440) { T[k] = JSON.parse(fs.readFileSync(path.join(D, k + '.json'))); } }
 const box = [24.465, 54.335, 24.505, 54.395], places = ST.unpack(T).refuges.filter(r => r.lat > box[0] && r.lat < box[2] && r.lon > box[1] && r.lon < box[3] && r.type !== 'bench').sort((a, b) => a.lat - b.lat || a.lon - b.lon || (a.type < b.type ? -1 : 1));
 let s = 2056; const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

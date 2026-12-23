@@ -1,13 +1,15 @@
-// Saves the walking map of central Abu Dhabi as small files the website can open at once (and offline).
+// Saves the walking map of Abu Dhabi island, and parts of Yas, Saadiyat and Masdar City, as small files the website can open at once (and offline).
 // Runs in the website's deploy step (.github/workflows/pages.yml). Data: OpenStreetMap contributors, ODbL.
 const fs = require('fs'), path = require('path'), ST = require('../web/streets.js');
 const OUT = process.argv[2] || path.join(__dirname, '..', 'web', 'data');
 const REGIONS = [
   ['Downtown south-west', [24.44, 54.31, 24.475, 54.36]], ['Downtown north-west', [24.475, 54.31, 24.51, 54.36]],
   ['Downtown south-east', [24.44, 54.36, 24.475, 54.41]], ['Downtown north-east', [24.475, 54.36, 24.51, 54.41]],
+  ['Breakwater and Qasr Al Watan', [24.44, 54.285, 24.51, 54.31]], ['Al Bateen south and Hudayriyat', [24.395, 54.285, 24.44, 54.36]], ['Al Mushrif', [24.395, 54.36, 24.44, 54.41]], ['Zayed Sports City', [24.395, 54.41, 24.44, 54.46]],
+  ['Khalifa Park and Grand Mosque', [24.395, 54.46, 24.44, 54.50]], ['Al Reem south', [24.44, 54.41, 24.475, 54.50]], ['Al Reem north', [24.475, 54.41, 24.51, 54.50]],
   ['Masdar City', [24.41, 54.59, 24.45, 54.63]], ['Yas Island', [24.47, 54.58, 24.51, 54.62]],
-  ['Grand Mosque', [24.40, 54.46, 24.43, 54.49]], ['Saadiyat', [24.51, 54.39, 24.55, 54.45]]
-], COVER = [[24.44, 54.31, 24.51, 54.41]].concat(REGIONS.slice(4).map(r => r[1]));   // what the app may treat as fully saved
+  ['Saadiyat', [24.51, 54.39, 24.55, 54.45]]
+], COVER = [[24.395, 54.285, 24.51, 54.50]].concat(REGIONS.slice(11).map(r => r[1]));   // what the app may treat as fully saved
 const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function get(bb) {
