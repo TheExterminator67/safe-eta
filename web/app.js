@@ -1237,11 +1237,11 @@
         return '<label>'+x[1]+'<input type="number" min="0" step="any" name="'+x[0]+'" value="'+(limits[x[0]] == null ? '' : limits[x[0]])+'"></label>';
       }).join('')+'<label><input type="checkbox" name="air" '+(breathe?'checked':'')+'> Breathing · prefer smaller roads</label><button class="pill" type="button" id="preset">Try 3 min / 150 m / 400 m</button> <button class="pill primary">Apply limits</button></form>');
     var f = $('rules');
-    $('preset').onclick = function(){['sun','gap','length'].forEach(function(k,i){f.elements[k].value=[3,150,400][i];});};
+    $('preset').onclick = function(){['sun','gap','length'].forEach(function(k,i){f.elements.namedItem(k).value=[3,150,400][i];});};
     f.onsubmit = function(e){
       e.preventDefault(); limits = {};
-      ['sun','gap','length'].forEach(function(k){var v=f.elements[k].value; if(v!=='') limits[k]=Number(v);});
-      breathe=f.elements.air.checked; $('tools').close(); recompute();
+      ['sun','gap','length'].forEach(function(k){var v=f.elements.namedItem(k).value; if(v!=='') limits[k]=Number(v);});
+      breathe=f.elements.namedItem('air').checked; $('tools').close(); recompute();
       if(st.res && st.sel!=null) go('route'); else toast('Saved for this session');
     };
   }
