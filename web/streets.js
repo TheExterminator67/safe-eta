@@ -192,6 +192,20 @@
     }
     return out;
   }
-  var api = { query: query, parse: parse, pack: pack, unpack: unpack, tilesFor: tilesFor, covered: covered, areaFor: areaFor, graph: graph, routes: routes, tkey: tkey };
+  // ---- additive, used by the limits planner: a walk that passes a chosen point (for example a bench)
+  function nodeNear(G, x, y) {
+    var best = -1, bd = Infinity;
+    G.E.forEach(function (e) { if (e.dead || e.c === 1) { return; } [e.a, e.b].forEach(function (n) { var d = Math.hypot(G.xs[n] - x, G.ys[n] - y); if (d < bd) { bd = d; best = n; } }); });
+    return { n: best, d: bd };
+  }
+  function routeVia(G, scene, sun, node, lam, avoidSteps) {
+    if (!G || G.a < 0 || G.b < 0 || node < 0) { return null; }
+    var key = sun.el.toFixed(2) + '/' + sun.az.toFixed(2); if (G.sunKey !== key) { G.sunKey = key; G.shade = new Float32Array(G.E.length).fill(-1); }
+    var A = Object.create(G), B = Object.create(G); A.b = node; B.a = node;
+    var p = pathFor(A, lam, avoidSteps, scene, sun, null), q = pathFor(B, lam, avoidSteps, scene, sun, null); if (!p || !q) { return null; }
+    var es = p.concat(q); if (!es.length) { return null; }
+    var d = describe(G, es); d.es = es; d.lenM = es.reduce(function (s, e) { return s + G.E[e].len; }, 0); return d;
+  }
+  var api = { nodeNear: nodeNear, routeVia: routeVia, query: query, parse: parse, pack: pack, unpack: unpack, tilesFor: tilesFor, covered: covered, areaFor: areaFor, graph: graph, routes: routes, tkey: tkey };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; } else { root.DarbStreets = api; }
 })(typeof self !== 'undefined' ? self : this);

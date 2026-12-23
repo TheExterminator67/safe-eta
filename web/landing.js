@@ -3,6 +3,7 @@
   'use strict';
   var W = window.SafeWalk, ST = window.DarbStreets, S = window.SafeETA, root = document.documentElement, still = root.classList.contains('still');
   var $ = function (id) { return document.getElementById(id); }, all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
+  var LIVE = 'https://theexterminator67.github.io/safe-eta/data/', get = function (u) { var ok = function (r) { if (!r.ok) { throw new Error(r.status); } return r; }; return fetch('data/' + u).then(ok).catch(function () { return fetch(LIVE + u).then(ok); }); };   // a copy without map files reads the published ones
   var clamp = function (x, a, b) { return Math.max(a, Math.min(b, x)); }, dark = function () { return root.dataset.theme === 'dark'; };
 
   // ---------- light and dark
@@ -52,9 +53,9 @@
   function reveal(el) { el.classList.add('on'); if (el.classList.contains('cards3')) { Array.prototype.forEach.call(el.children, function (c, k) { setTimeout(function () { c.classList.add('on'); }, 130 * k); }); } if (el.classList.contains('race')) { race(); } }
 
   // ---------- results: the bars, from our own data file
-  var P = { walks: 600, trips: 200, sun: [11.6, 7.4], time: [22, 24] }, raced = false;
+  var P = { walks: 600, trips: 200, sun: [11.7, 7.5], time: [22, 24] }, raced = false;
   function race() { raced = true; $('r1').style.width = '100%'; $('r2').style.width = (100 * P.sun[1] / P.sun[0]) + '%'; }
-  fetch('data/real-walks.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  get('real-walks.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j || !j.sun) { return; } P = j;
     var el = $('p-walks'); if (el && String(j.walks) !== el.textContent.trim()) { var t = el.querySelector('.w>span') || el; t.textContent = j.walks; }
     $('p-cut').textContent = Math.round(100 * (1 - j.sun[1] / j.sun[0])) + '%'; $('p1').textContent = j.sun[0].toFixed(1) + ' min in the sun'; $('p2').textContent = j.sun[1].toFixed(1) + ' min in the sun'; $('p-more').textContent = Math.round(j.time[1] - j.time[0]); $('p-trips').textContent = j.trips; if (raced) { race(); }
@@ -89,10 +90,10 @@
   function px(p) { return [view.x + p[0] * view.k, view.y - p[1] * view.k]; }
   function poly(l, close) { l.forEach(function (p, i) { var q = px(p); if (i) { cx.lineTo(q[0], q[1]); } else { cx.moveTo(q[0], q[1]); } }); if (close) { cx.closePath(); } }
   function load() {
-    return fetch('data/index.json').then(function (r) { if (!r.ok) { throw 0; } return r.json(); }).then(function (ix) {
+    return get('index.json').then(function (r) { if (!r.ok) { throw 0; } return r.json(); }).then(function (ix) {
       if (ix.counts) { $('c-st').textContent = ix.counts.streets.toLocaleString('en'); $('c-bl').textContent = ix.counts.buildings.toLocaleString('en'); }
       var ks = ST.tilesFor(ST.areaFor(A, B)).filter(function (k) { return ix.tiles.indexOf(k) >= 0; });
-      return Promise.all(ks.map(function (k) { return fetch('data/' + k + '.json').then(function (r) { return r.json(); }); })).then(function (l) { var T = {}; ks.forEach(function (k, i) { T[k] = l[i]; }); return ST.unpack(T); });
+      return Promise.all(ks.map(function (k) { return get(k + '.json').then(function (r) { return r.json(); }); })).then(function (l) { var T = {}; ks.forEach(function (k, i) { T[k] = l[i]; }); return ST.unpack(T); });
     }).then(function (f) { var pj = W.projector(A.lat, A.lon), g = ST.graph(f.ways, pj, A, B); return { scene: W.sceneFromServer(f, pj), G: g, ways: f.ways.map(function (w) { return { c: w.c, p: w.p.map(function (q) { return pj.fwd(q[0], q[1]); }) }; }), a: pj.fwd(A.lat, A.lon), b: pj.fwd(B.lat, B.lon), lat: A.lat, lon: A.lon, real: true }; })
       .catch(function () { var d = W.district(), n = d.nodes; return { scene: d.scene, demo: d, from: d.id['0,0'], to: d.id['5,4'], ways: d.edges.map(function (e) { return { c: 2, p: [[n[e.a].x, n[e.a].y], [n[e.b].x, n[e.b].y]] }; }), a: [n[d.id['0,0']].x, 0], b: [n[d.id['5,4']].x, n[d.id['5,4']].y], lat: W.DIST.lat, lon: W.DIST.lon, real: false }; });
   }

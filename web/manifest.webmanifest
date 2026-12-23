@@ -1,1 +1,22 @@
-{"name":"Darb","short_name":"Darb","description":"The walk that is easiest on your body: shade, rest and no stairs.","start_url":"app.html","scope":"./","display":"standalone","background_color":"#F6E7B8","theme_color":"#14332F","icons":[{"src":"icon.png","sizes":"any","type":"image/png"}]}
+{
+ "name": "DARB",
+ "short_name": "DARB",
+ "description": "Walks in Abu Dhabi with more shade, places to rest and no mapped stairs.",
+ "start_url": "app.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#FBFAF6",
+ "theme_color": "#0B5F5A",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}
