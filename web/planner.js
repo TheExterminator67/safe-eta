@@ -463,7 +463,7 @@ function vHere() {
 }
 async function vGo() {
   const d = V.d || {}; V.hook = null; if (d.from) S.from = d.from; if (d.to) S.to = d.to; if (d.at) { S.live = true; S.minute = d.at.min; } useNeeds(d);
-  V.d = { from: S.from, to: S.to, at: d.at }; S.mode = 'to'; vSay(t('loading')); await go(); if (V.on) vResult();
+  V.d = { from: S.from, to: S.to, at: d.at }; S.mode = 'to'; vSay(t('loading')); V.then = () => vSay(t('vStill')); const job = V.job = (V.job || 0) + 1, slow = setTimeout(() => { if (V.on && job === V.job && !ctx) vSay(t('vStill')); }, 6000); await go(); clearTimeout(slow); if (V.on && job === V.job) vResult();
 }
 async function vHeat() { const back = V.then, o = { want: V.want, short: V.short, many: V.many }; vPaint('talk'); if (!(S.wx && S.wx.day === uae().getUTCDate())) await weather(nearMe()).catch(() => { S.wx = null; }); if (!V.on) return; const was = S.live; S.live = true; const e = env(nowMin()); S.live = was; const s = e ? t('vHot', { a: r0(e.temp), b: r0(e.hi) }) : t('vNoWx'); if (nav || !back) return vSay(s); const q = vLastQ(); V.then = back; vSay(s + ' ' + q, () => { Object.assign(V, o); vListen(); }); }
 function vNeeds(A) {   // something about the person: checked with them before anything changes
