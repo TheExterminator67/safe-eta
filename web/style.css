@@ -47,15 +47,10 @@ h1:focus{outline:none}
 .right{display:flex;flex-direction:column;gap:18px;min-width:0}
 .right:focus{outline:none}
 .screen{display:none;flex-direction:column;gap:18px}
-.stage[data-screen=home] #s-home,.stage[data-screen=pick] #s-pick,.stage[data-screen=route] #s-route,.stage[data-screen=go] #s-go{display:flex}
+.stage[data-screen=home] #s-home,.stage[data-screen=pick] #s-pick,.stage[data-screen=route] #s-route{display:flex}
 .stage[data-screen=needs] #s-needs,.stage[data-screen=about] #s-about{display:flex}
 .screen.full{grid-column:1/-1}
 .stage[data-screen=needs] .left,.stage[data-screen=needs] .right,.stage[data-screen=about] .left,.stage[data-screen=about] .right{display:none}
-.go-card{display:none}
-.stage[data-screen=go]{grid-template-areas:"card card" "left right"}
-.stage[data-screen=go] .go-card{display:flex;grid-area:card}
-.stage[data-screen=go] .left{grid-area:left}.stage[data-screen=go] .right{grid-area:right}
-.stage[data-screen=go] .wx{display:none}
 
 /* weather strip */
 .wx{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;padding:14px 24px;border-radius:24px;background:#fff;border:3px solid var(--ink)}
@@ -159,20 +154,54 @@ details.more ul{padding-left:22px;font-size:17px}
 .ptable tr.me td{font-weight:700}
 .note{font-size:15px;color:var(--muted)}
 
-/* go screen */
-.go-card{flex-wrap:wrap;gap:34px;align-items:center;padding:34px 40px;border-radius:28px;background:var(--ink);color:#fff}
-.go-card .arrow{flex:none;width:150px;height:150px;display:flex;align-items:center;justify-content:center;border-radius:28px;background:#ffffff12}
-.go-card .txt{flex:1;min-width:260px}
-.go-card .n{font-size:20px;font-weight:600;color:var(--gold1)}
-.go-card .big{font-size:58px;font-weight:700;line-height:1.1}
-.go-card .sm{font-size:28px;margin-top:6px}
-.go-card .sh{display:inline-block;margin-top:12px;padding:6px 16px;border-radius:999px;font-size:20px;font-weight:600;background:#0b7a75}
-.go-card .sh.sun{background:var(--sun);color:#14332F}.go-card .sh.rest{background:#7c3aed}
-.go-card.pulse{box-shadow:0 0 0 8px var(--gold1)}
-.go-btns{display:flex;flex-direction:column;gap:14px}
-.go-btns .tile{min-height:96px}
-.stage[data-screen=go] #map{height:460px}
-
+/* go screen: full-screen navigation like a maps app */
+body[data-screen=go] h1,body[data-screen=go] .skyline,body[data-screen=go] .fab{display:none}
+.stage[data-screen=go]{grid-template-columns:1fr}
+.stage[data-screen=go] .right,.stage[data-screen=go] .wx,.stage[data-screen=go] .layers,.stage[data-screen=go] .legend{display:none}
+.stage[data-screen=go] #map{height:calc(100vh - 190px);min-height:540px}
+.navtop{position:absolute;top:14px;left:14px;right:14px;z-index:700;display:flex;gap:18px;align-items:center;padding:16px 22px;border-radius:24px;background:var(--ink);color:#fff;box-shadow:0 10px 26px #0005}
+.navtop.arrived{background:#0b6b3a}
+.nv-arrow{flex:none;width:92px;height:92px;border-radius:20px;background:#ffffff14;display:flex;align-items:center;justify-content:center}
+.nv-main{min-width:0}
+.nv-dist{font-size:44px;font-weight:700;line-height:1;color:var(--gold1)}
+.nv-text{font-size:28px;font-weight:600;line-height:1.2;margin-top:4px}
+.nv-then{font-size:17px;opacity:.85;margin-top:6px}
+.navchip{position:absolute;top:150px;left:14px;z-index:700;padding:10px 16px;border-radius:999px;background:#7c3aed;color:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 14px #0004}
+.navchip.sun{background:var(--sun);color:var(--ink)}
+.nv-center{position:absolute;right:14px;bottom:230px;z-index:700;min-height:50px;padding:0 20px;border-radius:999px;border:2px solid var(--ink);background:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 14px #0003}
+.navbot{position:absolute;left:14px;right:14px;bottom:14px;z-index:700;background:#FFF8EA;border:3px solid var(--ink);border-radius:24px;padding:12px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 26px #0004}
+.nv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.nv-stats span{display:flex;flex-direction:column;min-width:0}
+.nv-stats b{font-size:28px;line-height:1.1}.nv-stats small{font-size:14px;color:var(--muted);font-weight:600}
+.nv-mode{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:16px;font-weight:600;color:var(--muted)}
+.nv-speed{display:flex;gap:4px}
+.nv-speed button,.nv-small{min-height:38px;padding:0 12px;border-radius:999px;border:2px solid var(--ink);background:#fff;font-weight:700;font-size:15px}
+.nv-speed button[aria-pressed=true]{background:var(--ink);color:#fff}
+.nv-btns{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.nvb{min-height:60px;border-radius:18px;border:2px solid var(--ink);background:#fff;font-weight:700;font-size:18px}
+.nvb[aria-pressed=true],.nvb[aria-expanded=true]{background:var(--ink);color:#fff}
+.nvb.exit{background:#fff;color:var(--red);border-color:var(--red)}
+.nvb.red{background:var(--red);color:#fff;border-color:var(--red)}
+.navsteps{position:absolute;top:150px;right:14px;bottom:240px;width:min(380px,calc(100% - 28px));z-index:710;overflow:auto;background:#fff;border:3px solid var(--ink);border-radius:22px;padding:12px 16px}
+.navsteps h2{margin:0 0 8px;font-size:20px}
+.navsteps ol{margin:0;padding-left:24px;font-size:17px}.navsteps li{padding:6px 0;border-bottom:1px solid #eee3c8}
+.navsteps li.now{font-weight:700;color:var(--ink);background:#FFF4DD}.navsteps li.past{opacity:.5}
+.stage[data-screen=go] .leaflet-bottom.leaflet-right{bottom:200px}
+.me-wrap{width:44px;height:44px;position:relative}
+.me-wrap .me-dot{position:absolute;left:11px;top:11px}
+.me-wrap .cone{position:absolute;left:0;top:0;width:44px;height:44px;transform-origin:50% 50%}
+body.hc .navtop{background:#000}body.hc .navbot{background:#fff}
+@media (max-width:900px){
+  .stage[data-screen=go] #map{height:calc(100vh - 130px);min-height:460px}
+  .navtop{padding:12px 14px;gap:12px}.nv-arrow{width:64px;height:64px}.nv-dist{font-size:32px}.nv-text{font-size:21px}
+  .navchip{top:120px}.nv-btns{grid-template-columns:repeat(5,1fr)}.nvb{min-height:52px;font-size:15px}
+  .nv-stats b{font-size:19px}.nv-stats small{font-size:12px}.nv-center{bottom:200px}
+  .stage[data-screen=go] .leaflet-control-zoom{display:none}
+  body[data-screen=go] .hdr{display:none}body[data-screen=go] .frame{padding-top:8px}
+  .stage[data-screen=go] #map{height:calc(100vh - 60px)}
+  .navbot{padding:10px;gap:8px;left:8px;right:8px;bottom:8px}.navtop{left:8px;right:8px;top:8px}.nv-mode{font-size:14px}.nv-speed button,.nv-small{min-height:34px;font-size:13px;padding:0 10px}
+  .nv-then{display:none}
+}
 /* needs screen */
 .lead{font-size:22px;margin:0;max-width:900px}
 h2.grp{font-size:28px;margin:14px 0 0}
@@ -246,7 +275,7 @@ body.hc .frame>.pat,body.hc .frame>.skytop,body.hc .frame>.col,body.hc .skyline{
 body.hc .tile,body.hc .opt,body.hc .chk,body.hc .card,body.hc .rt,body.hc .places li button,body.hc .ex,body.hc .sample{background:#fff!important;border:3px solid #000!important;box-shadow:none;color:#000}
 body.hc .tile.gold,body.hc .opt[aria-checked=true]{background:#FFD400!important}
 body.hc .tile.red{background:#a00000!important;color:#fff}
-body.hc .rc,body.hc .go-card,body.hc .card.dark{background:#000}
+body.hc .rc,body.hc .card.dark{background:#000}
 body.hc .note,body.hc .who,body.hc small{color:#111!important}
 body.hc .leaflet-tile-pane{filter:grayscale(1) contrast(1.3)!important}
 body.hc.mt .leaflet-tile-pane{filter:none!important}
@@ -261,14 +290,11 @@ body.hc :focus-visible{outline:5px solid #000;box-shadow:0 0 0 9px #FFD400}
   h1{font-size:36px}
   .brand img{height:76px}
   .nav a{min-height:46px;padding:0 16px;font-size:16px}.mode{display:none}
-  .stage,.stage[data-screen=go]{grid-template-columns:1fr;grid-template-areas:none}
-  .stage[data-screen=go] .go-card,.stage[data-screen=go] .left,.stage[data-screen=go] .right{grid-area:auto}
-  .stage[data-screen=go] .go-card{order:-2}
+  .stage{grid-template-columns:1fr}
   .right{order:-1}
   .legend{display:none}
-  #map{height:380px}.stage[data-screen=go] #map{height:300px}
+  #map{height:380px}
   .tile{min-height:96px;padding:16px 18px;gap:16px}.tile .ic{width:56px;height:56px}.tile strong{font-size:24px}.tile .tx>span{font-size:16px}
-  .go-card{padding:24px;gap:18px}.go-card .arrow{width:100px;height:100px}.go-card .big{font-size:40px}.go-card .sm{font-size:22px}
   .opt,.chk{min-height:88px;font-size:22px;padding:0 20px}
   .cols,.row2,.samples{grid-template-columns:1fr}
   .skyline{height:180px}

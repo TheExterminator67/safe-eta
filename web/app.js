@@ -584,7 +584,8 @@
     $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === s || (a.getAttribute('data-nav') === 'home' && (s === 'pick' || s === 'route' || s === 'go'))); });
     if (s !== 'pick') { setPicking(null); }
     if (s === 'pick') { renderPlaces(); }
-    if (s === 'go') { renderGo(); }
+    document.body.setAttribute('data-screen', s);
+    if (s === 'go') { setTimeout(navStart, 80); } else if (NAV) { navStop(); }
     if (s === 'route' && was === 'go' && 'speechSynthesis' in window) { speechSynthesis.cancel(); }
     if (s === 'home') { renderHome(); }
     syncControls();
@@ -724,7 +725,7 @@
     $$('[data-route]').forEach(function (b) { b.onclick = function () { st.sel = +b.getAttribute('data-route'); st.step = 0; renderResults(); drawMap(); }; });
     $$('[data-lang]').forEach(function (b) { b.onclick = function () { st.lang = b.getAttribute('data-lang'); renderResults(); if (st.a11y.voice) { say(W.PROMPTS[st.res.cmp.level][st.lang], st.lang); } }; });
     if ($('btn-retry')) { $('btn-retry').onclick = function () { delete st.mem[tripKey()]; plan(); }; }
-    if (st.screen === 'go') { renderGo(true); }
+    if (st.screen === 'go' && NAV && NAV.rerouting) { setTimeout(renderGo, 50); }
   }
   function routeSpeech() {
     var R = st.res, i = st.sel, inf = R.pk.info[i], p = R.routes[i].prof;
@@ -732,38 +733,164 @@
   }
   function toggle(btn, panel, fill) { var open = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(open)); $(panel).hidden = !open; if (open && fill) { fill(); } }
 
-  // ================================================================== go screen (step by step)
-  var ARW = { '\u2190': 'M13 21V9H4M9 4L4 9l5 5', '\u2192': 'M11 21V9h9M15 4l5 5-5 5', '\u2191': 'M12 21V4M6 10l6-6 6 6', '\u2196': 'M18 20L7 9M7 17V9h8', '\u2197': 'M6 20L17 9M17 17V9H9', '\u21B0': 'M13 21V9H4M9 4L4 9l5 5', '\u21B1': 'M11 21V9h9M15 4l5 5-5 5', '\u21B6': 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', '\u21BB': 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', '\u25CF': 'M12 21s-7-6-7-12a7 7 0 0114 0c0 6-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z', '\u2691': 'M5 21V4h11l-2 4 2 4H5' };
-  function stepText(g) {
-    if (!g) { return ''; }
-    if (g.kind === 'rest') { return g.title + ', about ' + r0(g.start) + ' metres along the walk. Stop here if you need to.'; }
-    var d = g.end > g.start ? ' Walk about ' + r0(g.end - g.start) + ' metres' + (g.shade >= 0.5 ? ', mostly in shade.' : ', mostly in the sun. Keep to the shaded side if you can.') : '';
-    return g.title + '.' + d;
+  // ================================================================== On your way: live navigation, like a maps app
+  // Follows GPS (or a preview walk) along the route: blue dot, map follows you, next turn with distance,
+  // spoken prompts before each turn, rest places ahead, time left, and a new route if you go off it.
+  var NAV = null;
+  var ARW = { '\u2190': 'M13 21V9H4M9 4L4 9l5 5', '\u2192': 'M11 21V9h9M15 4l5 5-5 5', '\u2191': 'M12 21V4M6 10l6-6 6 6', '\u2196': 'M18 20L7 9M7 17V9h8', '\u2197': 'M6 20L17 9M17 17V9H9', '\u21B0': 'M13 21V9H4M9 4L4 9l5 5', '\u21B1': 'M11 21V9h9M15 4l5 5-5 5', '\u21B6': 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', '\u21BB': 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', '\u25CF': 'M12 21V4M6 10l6-6 6 6', '\u2691': 'M5 21V4h11l-2 4 2 4H5' };
+  function arrowSvg(ic, size) { return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="#FFC94A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (ARW[ic] || ARW['\u2191']) + '"/></svg>'; }
+  function fmtDist(m) { return m >= 1000 ? r1(m / 1000) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.max(0, r0(m / 5) * 5)) + ' m'; }
+  function routeGeom(r) { var cum = [0], k; for (k = 1; k < r.pts.length; k++) { cum.push(cum[k - 1] + Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1])); } return cum; }
+  function snap(x, y) {
+    var pts = NAV.r.pts, cum = NAV.cum, best = { d: Infinity, along: 0, k: 0 }, k;
+    for (k = 1; k < pts.length; k++) {
+      var ax = pts[k - 1][0], ay = pts[k - 1][1], bx = pts[k][0], by = pts[k][1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + t * dx, py = ay + t * dy, d = Math.hypot(x - px, y - py);
+      if (d < best.d) { best = { d: d, along: cum[k - 1] + t * Math.sqrt(L2), k: k }; }
+    }
+    return best;
   }
-  function renderGo(quiet) {
-    var R = st.res; if (!R || !R.legs) { return; }
-    var k = st.step = Math.max(0, Math.min(R.legs.length - 1, st.step)), g = R.legs[k], n = R.legs.length;
-    var path = g.kind === 'rest' ? 'M3 11h18M3 15h18M5 15v5M19 15v5M5 11V6h14v5' : (ARW[g.ic] || ARW['\u2191']);
-    var shCls = g.kind === 'rest' ? 'rest' : (g.shade < 0.5 ? 'sun' : ''), sh = g.kind === 'rest' ? 'Place to rest' : (g.end > g.start ? (g.shade >= 0.5 ? 'Mostly in shade' : 'Mostly in the sun: keep to the shaded side') : '');
-    var sm = g.kind === 'rest' ? 'about ' + r0(g.start) + ' m along the walk' : (g.end > g.start ? 'for ' + r0(g.end - g.start) + ' metres' : (k === n - 1 ? st.to.name : ''));
-    $('go-card').innerHTML = '<div class="arrow"><svg aria-hidden="true" width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#FFC94A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg></div><div class="txt"><div class="n">Step ' + (k + 1) + ' of ' + n + '</div><div class="big">' + esc(g.title) + '</div>' + (sm ? '<div class="sm">' + esc(sm) + '</div>' : '') + (sh ? '<span class="sh ' + shCls + '">' + esc(sh) + '</span>' : '') + '</div>';
-    $('t-prev').disabled = k === 0; $('t-next').querySelector('strong').textContent = k === n - 1 ? 'You have arrived' : 'Next step';
-    focusLeg(k, null);
-    if (!quiet) {
-      if (st.a11y.voice) { say(stepText(g)); }
-      if (st.a11y.alerts) { buzz(g.shade < 0.5 ? [200, 100, 200] : [150]); var c = $('go-card'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); setTimeout(function () { c.classList.remove('pulse'); }, 700); }
+  function pointAt(along) {
+    var pts = NAV.r.pts, cum = NAV.cum, k = 1; along = Math.max(0, Math.min(NAV.total, along));
+    while (k < pts.length - 1 && cum[k] < along) { k++; }
+    var seg = (cum[k] - cum[k - 1]) || 1, t = (along - cum[k - 1]) / seg;
+    return { x: pts[k - 1][0] + t * (pts[k][0] - pts[k - 1][0]), y: pts[k - 1][1] + t * (pts[k][1] - pts[k - 1][1]), hd: Math.atan2(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]) * 180 / Math.PI };
+  }
+  function navStart() {
+    navStop(true);
+    var R = st.res; if (!R) { return; }
+    var r = R.routes[st.sel], cum = routeGeom(r), scale = cum[cum.length - 1] / Math.max(1, r.prof.lenM);
+    NAV = { R: R, r: r, cum: cum, total: cum[cum.length - 1], legs: R.legs.map(function (g) { return Object.assign({}, g, { start: g.start * scale, end: g.end * scale }); }),
+      along: 0, mode: 'preview', speed: 5, paused: false, follow: true, said: {}, off: 0, done: false, timer: 0, watch: null, last: Date.now(), layer: L.layerGroup().addTo(map), pace: (W.PACE && W.PACE[st.age]) || 1.1 };
+    NAV.me = L.marker(R.pj.inv(r.pts[0][0], r.pts[0][1]), { icon: L.divIcon({ className: '', html: '<div class="me-wrap"><svg class="cone" viewBox="0 0 44 44"><path d="M22 2 L32 22 L22 17 L12 22 Z" fill="#1A5FD0" opacity=".85"/></svg><div class="me-dot"></div></div>', iconSize: [44, 44], iconAnchor: [22, 22] }), zIndexOffset: 2000, keyboard: false, interactive: false }).addTo(NAV.layer);
+    if (!map.getPane('navPane')) { map.createPane('navPane').style.zIndex = 460; }
+    var navR = L.svg({ pane: 'navPane' });
+    NAV.acc = L.circle(R.pj.inv(r.pts[0][0], r.pts[0][1]), { radius: 0, color: '#1A5FD0', weight: 1, fillOpacity: 0.12, interactive: false, pane: 'navPane', renderer: navR }).addTo(NAV.layer);
+    NAV.done_line = L.polyline([], { color: '#7d817f', weight: 10, opacity: 0.95, lineCap: 'round', interactive: false, pane: 'navPane', renderer: navR }).addTo(NAV.layer);
+    ['navtop', 'navbot'].forEach(function (id) { $(id).hidden = false; });
+    $('navtop').classList.remove('arrived'); $('nv-voice').setAttribute('aria-pressed', String(!!st.a11y.voice)); $('nv-voice').textContent = st.a11y.voice ? 'Voice on' : 'Voice off';
+    $('nv-list').innerHTML = NAV.legs.map(function (g, k) { return '<li data-k="' + k + '">' + esc(g.title) + (g.end > g.start ? ' <small>(' + fmtDist(g.end - g.start) + ')</small>' : '') + '</li>'; }).join('');
+    map.on('dragstart', navDragged);
+    // GPS if the person is at the route, else a preview walk along it
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        if (!NAV) { return; }
+        var p = R.pj.fwd(pos.coords.latitude, pos.coords.longitude), sn = snap(p[0], p[1]);
+        if (sn.d < 120) { navMode('gps'); } else { navMode('preview'); toast('You are not near this route, so this is a preview walk. Press \u201CUse my GPS\u201D when you are there.', { ms: 7000 }); }
+      }, function () { if (NAV) { navMode('preview'); toast('Your location is not available, so this is a preview walk.', { ms: 6000 }); } }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 });
+    } else { navMode('preview'); }
+    navUpdate(0, null, null);
+    if (st.a11y.voice) { say('Starting. ' + NAV.legs[0].title + '. ' + r0(NAV.total) + ' metres to ' + st.to.name + '.'); }
+  }
+  function navMode(m) {
+    if (!NAV) { return; }
+    NAV.mode = m; clearInterval(NAV.timer); if (NAV.watch !== null) { navigator.geolocation.clearWatch(NAV.watch); NAV.watch = null; }
+    $('nv-modetext').textContent = m === 'gps' ? 'Following your GPS' : 'Preview walk';
+    $$('.nv-speed, #nv-pause').forEach(function (e) { e.hidden = m === 'gps'; }); $('nv-gps').textContent = m === 'gps' ? 'Preview instead' : 'Use my GPS';
+    if (m === 'preview') {
+      NAV.last = Date.now();
+      NAV.timer = setInterval(function () {
+        var now = Date.now(), dt = (now - NAV.last) / 1000; NAV.last = now;
+        if (NAV.paused || NAV.done) { return; }
+        var a = Math.min(NAV.total, NAV.along + NAV.pace * NAV.speed * dt), p = pointAt(a);
+        navUpdate(a, p, null, p.hd);
+      }, 250);
+    } else {
+      NAV.watch = navigator.geolocation.watchPosition(function (pos) {
+        var c = pos.coords, p = NAV.R.pj.fwd(c.latitude, c.longitude), sn = snap(p[0], p[1]);
+        if (sn.d > 35 && c.accuracy < 60) { NAV.off++; } else { NAV.off = 0; }
+        if (NAV.off >= 3) { navReroute(c.latitude, c.longitude); return; }
+        var along = Math.max(NAV.along - 10, sn.along);   // never jump far backwards
+        navUpdate(along, { x: p[0], y: p[1] }, c.accuracy, (c.heading !== null && !isNaN(c.heading) && c.speed > 0.3) ? c.heading : pointAt(along).hd);
+      }, function () { toast('Lost your GPS signal. Trying again.', { err: true }); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
     }
   }
-  function stepTo(k) { st.step = k; renderGo(); }
-  function nextRest() {
-    var R = st.res, k; for (k = st.step + 1; k < R.legs.length; k++) { if (R.legs[k].kind === 'rest') { stepTo(k); return; } }
-    toast('There is no place to rest further along this route.' + (st.step > 0 ? ' Going back to the last one.' : ''), { err: true });
-    for (k = st.step - 1; k >= 0; k--) { if (R.legs[k].kind === 'rest') { stepTo(k); return; } }
+  function navReroute(lat, lon) {
+    if (NAV.rerouting) { return; } NAV.rerouting = true;
+    toast('You are off the route. Finding a new one from here.', { ms: 6000 });
+    if (st.a11y.voice) { say('You are off the route. Finding a new one.'); }
+    st.from = { lat: lat, lon: lon, name: 'My location' }; st.sel = null; plan();
   }
-  document.addEventListener('keydown', function (e) {
-    if (st.screen !== 'go' || openD || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { return; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); stepTo(st.step + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); stepTo(st.step - 1); }
-  });
+  function navDragged() { if (NAV) { NAV.follow = false; $('nv-center').hidden = false; } }
+  function navUpdate(along, pos, acc, hd) {
+    if (!NAV) { return; }
+    var R = NAV.R; NAV.along = along;
+    var p = pos || pointAt(along), ll = R.pj.inv(p.x, p.y);
+    NAV.me.setLatLng(ll); NAV.acc.setLatLng(ll); NAV.acc.setRadius(acc || 0);
+    var cone = NAV.me.getElement() && NAV.me.getElement().querySelector('.cone'); if (cone && hd !== undefined && hd !== null) { cone.style.transform = 'rotate(' + hd + 'deg)'; }
+    // traveled part in grey
+    var done = [], k; for (k = 0; k < NAV.r.pts.length && NAV.cum[k] <= along; k++) { done.push(R.pj.inv(NAV.r.pts[k][0], NAV.r.pts[k][1])); } done.push(ll); NAV.done_line.setLatLngs(done);
+    if (NAV.follow) { map.setView(ll, Math.max(map.getZoom(), 18), { animate: !st.a11y.motion }); }
+    // next manoeuvre: the first direction that starts ahead of us
+    var legs = NAV.legs, nextI = -1, curI = 0;
+    for (k = 0; k < legs.length; k++) { if (legs[k].kind !== 'go') { continue; } if (legs[k].start <= along + 3) { curI = k; } else if (nextI < 0) { nextI = k; } }
+    var left = NAV.total - along, arrived = left < 15;
+    var g = arrived ? null : (nextI >= 0 ? legs[nextI] : null), dist = g ? g.start - along : left;
+    var text = arrived ? 'You have arrived' : (g ? g.title : 'Arrive at ' + st.to.name), ic = arrived ? '\u2691' : (g ? g.ic : '\u2691');
+    $('nv-arrow').innerHTML = arrowSvg(ic, 64);
+    $('nv-dist').textContent = arrived ? st.to.name : fmtDist(dist);
+    $('nv-text').textContent = text;
+    var then = null; if (g) { for (k = nextI + 1; k < legs.length; k++) { if (legs[k].kind === 'go') { then = legs[k]; break; } } }
+    $('nv-then').textContent = arrived ? '' : (then ? 'Then: ' + then.title.toLowerCase() : (legs[curI] && legs[curI].end > along ? (legs[curI].shade >= 0.5 ? 'Mostly in shade here' : 'Sunny here: keep to the shaded side') : ''));
+    $('navtop').classList.toggle('arrived', arrived);
+    // rest place or sunny stretch ahead
+    var chip = $('navchip'), rest = null;
+    legs.forEach(function (x) { if (x.kind === 'rest' && x.start > along - 5 && x.start - along < 120 && !rest) { rest = x; } });
+    var cur = legs[curI];
+    if (rest) { chip.hidden = false; chip.className = 'navchip'; chip.textContent = rest.title.replace(' nearby', '') + ' in ' + fmtDist(Math.max(0, rest.start - along)); }
+    else if (cur && cur.end > along && cur.shade < 0.5 && cur.end - along > 60) { chip.hidden = false; chip.className = 'navchip sun'; chip.textContent = 'Sunny for ' + fmtDist(cur.end - along); }
+    else { chip.hidden = true; }
+    if (!chip.hidden) { chip.style.top = ($('navtop').offsetHeight + 24) + 'px'; }
+    $('navsteps').style.top = ($('navtop').offsetHeight + 24) + 'px';
+    // stats
+    var mins = left / NAV.pace / 60, eta = new Date(Date.now() + mins * 60000);
+    $('nv-eta').textContent = eta.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); $('nv-min').textContent = Math.max(0, Math.ceil(mins)); $('nv-m').textContent = fmtDist(left);
+    var sum = 0, den = 0; NAV.r.prof.samples.forEach(function (q) { if (q.at * NAV.total / NAV.r.prof.lenM > along) { sum += q.s * q.len; den += q.len; } }); $('nv-shade').textContent = den ? r0(100 * sum / den) + '%' : '--';
+    $$('#nv-list li').forEach(function (li) { var kk = +li.getAttribute('data-k'); li.className = kk === curI ? 'now' : (legs[kk].start < along - 3 && kk < curI ? 'past' : ''); });
+    // spoken and felt prompts before a turn
+    if (g) {
+      [[200, 'In ' + fmtDist(200) + ', '], [60, 'Soon, '], [15, '']].forEach(function (th) {
+        var key = nextI + ':' + th[0];
+        if (dist <= th[0] && dist > (th[0] === 15 ? -10 : 15) && !NAV.said[key]) {
+          NAV.said[key] = 1; var line = th[1] + g.title.charAt(0).toLowerCase() + g.title.slice(1) + '.';
+          if (th[0] === 15) { line = g.title + '.'; if (st.a11y.alerts) { buzz([200, 100, 200]); } }
+          if (st.a11y.voice) { say(line.charAt(0).toUpperCase() + line.slice(1)); }
+          $('announce').textContent = line;
+        }
+      });
+    }
+    if (arrived && !NAV.done) { NAV.done = true; clearInterval(NAV.timer); if (st.a11y.voice) { say('You have arrived at ' + st.to.name + '.'); } if (st.a11y.alerts) { buzz([300, 120, 300]); } $('announce').textContent = 'You have arrived at ' + st.to.name; }
+  }
+  function navStop(keepScreen) {
+    if (!NAV) { return; }
+    clearInterval(NAV.timer); if (NAV.watch !== null) { navigator.geolocation.clearWatch(NAV.watch); }
+    map.off('dragstart', navDragged); map.removeLayer(NAV.layer); NAV = null;
+    ['navtop', 'navbot', 'navchip', 'navsteps', 'nv-center'].forEach(function (id) { $(id).hidden = true; });
+    $('nv-steps').setAttribute('aria-expanded', 'false');
+    if ('speechSynthesis' in window) { speechSynthesis.cancel(); }
+  }
+  function renderGo() { if (st.screen === 'go') { var wasGps = NAV && NAV.mode === 'gps'; navStart(); if (wasGps) { navMode('gps'); } } }
+  function bindNav() {
+    $('nv-exit').onclick = function () { navStop(); go('route'); };
+    $('nv-center').onclick = function () { if (!NAV) { return; } NAV.follow = true; $('nv-center').hidden = true; navUpdate(NAV.along, null, null); };
+    $('nv-voice').onclick = function () { st.a11y.voice = !st.a11y.voice; delete st.auto.voice; applyA11y(); this.setAttribute('aria-pressed', String(st.a11y.voice)); this.textContent = st.a11y.voice ? 'Voice on' : 'Voice off'; if (st.a11y.voice) { say($('nv-dist').textContent + ', ' + $('nv-text').textContent); } };
+    $('nv-rest').onclick = function () {
+      if (!NAV) { return; } var r = null; NAV.legs.forEach(function (x) { if (x.kind === 'rest' && x.start > NAV.along - 5 && !r) { r = x; } });
+      if (!r) { toast('There is no place to rest further along this route.', { err: true }); return; }
+      var ll = NAV.R.pj.inv(r.x, r.y); NAV.follow = false; $('nv-center').hidden = false; map.setView(ll, 19, { animate: !st.a11y.motion });
+      var msg = r.title.replace(' nearby', '') + ' in ' + fmtDist(Math.max(0, r.start - NAV.along)) + ' along your route.'; toast(msg); if (st.a11y.voice) { say(msg); }
+    };
+    $('nv-steps').onclick = function () { var open = this.getAttribute('aria-expanded') !== 'true'; this.setAttribute('aria-expanded', String(open)); $('navsteps').hidden = !open; };
+    $('nv-help').onclick = function () { openDlg('dlg-help', $('nv-help')); };
+    $('nv-gps').onclick = function () {
+      if (!NAV) { return; }
+      if (NAV.mode === 'gps') { navMode('preview'); return; }
+      if (!navigator.geolocation) { toast('GPS is not available on this device.', { err: true }); return; }
+      navMode('gps'); toast('Following your GPS. If you are far from the route, Darb will find a new one from where you are.', { ms: 6000 });
+    };
+    $('nv-pause').onclick = function () { if (!NAV) { return; } NAV.paused = !NAV.paused; NAV.last = Date.now(); this.textContent = NAV.paused ? 'Play' : 'Pause'; };
+    $$('[data-speed]').forEach(function (b) { b.onclick = function () { if (!NAV) { return; } NAV.speed = +b.getAttribute('data-speed'); $$('[data-speed]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }; });
+  }
 
   // ================================================================== controls
   function syncControls() {
@@ -838,12 +965,6 @@
     mo.onchange = function () { st.month = mo.value; st.whenPick = true; recompute(); };
     $('rng-hour').oninput = function () { st.hour = +this.value; st.whenPick = true; recompute(); };
     $$('.tog').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-layer'); st.layers[k] = st.layers[k] ? 0 : 1; b.setAttribute('aria-pressed', String(!!st.layers[k])); drawMap(); }; });
-    // go screen
-    $('t-next').onclick = function () { if (st.step >= st.res.legs.length - 1) { toast('You have arrived. Well done.'); go('route'); return; } stepTo(st.step + 1); };
-    $('t-prev').onclick = function () { stepTo(st.step - 1); };
-    $('t-again').onclick = function () { if (!say(stepText(st.res.legs[st.step]))) { toast('This browser cannot speak.', { err: true }); } };
-    $('t-rest').onclick = nextRest;
-    $('t-help').onclick = function () { openDlg('dlg-help', $('t-help')); };
     var cn = $('contact-num'); try { cn.value = localStorage.getItem('darb-contact') || ''; } catch (e) { /* none */ }
     function contact() { var v = cn.value.replace(/[^0-9+]/g, ''); $('call-contact').href = v ? 'tel:' + v : '#'; $('contact-sub').textContent = v ? v : 'Add their number below'; try { localStorage.setItem('darb-contact', v); } catch (e) { /* none */ } }
     cn.oninput = contact; contact();
@@ -1066,7 +1187,7 @@
 
   // ================================================================== start
   function init() {
-    initMap(); bindUI(); bindBot();
+    initMap(); bindUI(); bindBot(); bindNav();
     var had = loadProfile(); loadA11y(); bindHealth();
     if (!had) { applyNeedsToDisplay(); }
     syncControls(); renderNotes(); loadWx(); show();

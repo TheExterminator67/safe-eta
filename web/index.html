@@ -52,6 +52,25 @@
       <a class="mt-logo" id="mt-logo" href="https://www.maptiler.com/" target="_blank" rel="noopener" hidden><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler logo" width="90" height="22"></a>
       <div class="busy" id="busy" hidden><span class="spin" aria-hidden="true"></span><span id="busy-text">Finding the safest walk</span></div>
       <div class="pickhint" id="pick-hint" hidden></div>
+      <!-- NAVIGATION (On your way) -->
+      <div class="navtop" id="navtop" hidden aria-live="polite">
+        <div class="nv-arrow" id="nv-arrow" aria-hidden="true"></div>
+        <div class="nv-main"><div class="nv-dist" id="nv-dist"></div><div class="nv-text" id="nv-text"></div><div class="nv-then" id="nv-then"></div></div>
+      </div>
+      <div class="navchip" id="navchip" hidden></div>
+      <button type="button" class="nv-center" id="nv-center" hidden>Re-centre</button>
+      <div class="navsteps" id="navsteps" hidden><h2>All steps</h2><ol id="nv-list"></ol></div>
+      <div class="navbot" id="navbot" hidden>
+        <div class="nv-stats"><span><b id="nv-eta">--</b><small>arrival</small></span><span><b id="nv-min">--</b><small>min left</small></span><span><b id="nv-m">--</b><small>left</small></span><span><b id="nv-shade">--</b><small>shade ahead</small></span></div>
+        <div class="nv-mode"><span id="nv-modetext">Preview walk</span><span class="nv-speed" role="group" aria-label="Preview speed"><button type="button" data-speed="1">1x</button><button type="button" data-speed="5" aria-pressed="true">5x</button><button type="button" data-speed="20">20x</button></span><button type="button" class="nv-small" id="nv-gps">Use my GPS</button><button type="button" class="nv-small" id="nv-pause">Pause</button></div>
+        <div class="nv-btns">
+          <button type="button" class="nvb exit" id="nv-exit">Exit</button>
+          <button type="button" class="nvb" id="nv-voice" aria-pressed="false">Voice off</button>
+          <button type="button" class="nvb" id="nv-rest">Rest</button>
+          <button type="button" class="nvb" id="nv-steps" aria-expanded="false">Steps</button>
+          <button type="button" class="nvb red" id="nv-help">Help</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -98,20 +117,7 @@
       <details class="more"><summary>Why this route</summary><div id="why"></div></details>
     </section>
 
-    <!-- GO -->
-    <section class="screen" id="s-go" aria-label="On your way">
-      <div class="go-btns">
-        <button type="button" class="tile gold" id="t-next"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l7 7-7 7M21 12H3"/></svg></span><span class="tx"><strong>Next step</strong><span id="t-next-sub">Go to the next direction</span></span></button>
-        <button type="button" class="tile " id="t-prev"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5l-7 7 7 7M3 12h18"/></svg></span><span class="tx"><strong>Back</strong><span id="t-prev-sub">The last direction</span></span></button>
-        <button type="button" class="tile " id="t-again"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 108-8H6M9 1L6 4l3 3"/></svg></span><span class="tx"><strong>Say again</strong><span id="t-again-sub">Repeat the direction</span></span></button>
-        <button type="button" class="tile " id="t-rest"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M3 15h18M5 15v5M19 15v5M5 11V6h14v5"/></svg></span><span class="tx"><strong>Rest</strong><span id="t-rest-sub">Find the next place to rest</span></span></button>
-        <button type="button" class="tile red" id="t-help"><span class="ic" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4c-9 3-19-7-16-16z"/></svg></span><span class="tx"><strong>Get help</strong><span id="t-help-sub">Call someone</span></span></button>
-      </div>
-    </section>
   </div>
-
-  <!-- GO: big instruction (full width, above map) -->
-  <section class="go-card" id="go-card" aria-live="assertive"></section>
 
   <!-- NEEDS -->
   <section class="screen full" id="s-needs" aria-label="What helps you">
