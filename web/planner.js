@@ -53,6 +53,7 @@ function derive() {
 }
 function setHelp(k, v, quiet) {
   S.help[k] = v; for (const f in HELP[k]) delete S.own[f];   // the newest choice wins over an older setting
+  if (k === 'blind') S.exBlind = false;
   applyNeeds(); const nme = t('h_' + k), s = v ? `${nme}. ${t('e_' + k)}` : t('off_', { x: nme });
   if (!quiet) { const e = $('chip-msg'); e.hidden = false; e.innerHTML = `${v ? '<b>' + esc(nme) + '.</b> ' : ''}${esc(v ? t('e_' + k) : s)}${v && k === 'blind' ? ' ' + esc(t('sr')) : ''}${v && (k === 'tired' || k === 'cane') ? ` <button type="button" class="link" data-do="needs">${t('setLim')}</button>` : ''}`; tell(s); if (v && k === 'deaf') alertTurn('left'); }
 }
@@ -244,7 +245,7 @@ function initMap() {
   if (!window.L) return; map = L.map('map', { zoomSnap: .25, zoomControl: false, minZoom: 10, maxZoom: 20, maxBounds: [[24.05, 54.0], [24.85, 55.05]], zoomAnimation: false }); L.control.zoom({ position: 'topright' }).addTo(map);
   map.attributionControl.setPrefix(''); map.attributionControl.addAttribution('Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors');
   [['road', 210], ['shade', 220], ['bld', 215], ['route', 420]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; }); L0 = { rd: {}, base: L.layerGroup().addTo(map), shade: L.layerGroup().addTo(map), route: L.layerGroup().addTo(map), me: null };
-  ['road', 'shade', 'bld', 'route'].forEach(n => { L0.rd[n] = L.canvas({ pane: n, padding: .4 }); }); map.on('zoomend', widths); map.on('click', e => { if (tapping) { tapMode(false); choose({ lat: e.latlng.lat, lon: e.latlng.lng, tap: 1 }); } });
+  ['road', 'shade', 'bld', 'route'].forEach(n => { L0.rd[n] = L.canvas({ pane: n, padding: .4 }); }); map.on('zoomend', widths); map.on('zoomend moveend', tidyLabels); map.on('click', e => { if (tapping) { tapMode(false); choose({ lat: e.latlng.lat, lon: e.latlng.lng, tap: 1 }); } });
   HOME(); const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, className: 'tiles' }); tl.on('tileload', () => { if (!tilesOK) { tilesOK = true; drawBase(); if (S.screen === 'home') HOME(); } }); tl.addTo(map); drawBase();
   new ResizeObserver(() => { map.invalidateSize({ pan: false }); if (res && S.screen === 'route') fit(); }).observe($('map'));
 }
@@ -262,14 +263,16 @@ function drawShade() {
   if (!map) return; L0.shade.clearLayers(); const g = geo(); if (!g) return; const d = uae(), at = S.from || LAND[0], sun = S.live ? W.sunFor(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), S.minute / 60, at.lat, at.lon) : W.sunFor(2026, S.month, 15, S.minute / 60, at.lat, at.lon); map.getPane('shade').style.opacity = isDark() ? .5 : .3; if (sun.el < 5) return;
   const pj = W.projector(at.lat, at.lon); g.buildings.forEach(b => L.polygon(W.shadowPoly({ h: b.h, p: b.p.map(q => pj.fwd(q[0], q[1])) }, sun).map(q => pj.inv(q[0], q[1])), { renderer: L0.rd.shade, pane: 'shade', stroke: false, fillColor: C.shadow, fillOpacity: 1, interactive: false }).addTo(L0.shade));
 }
+// route words (Sun, Shade) give way to place names and to each other; sun words are kept first
+function tidyLabels() { clearTimeout(tidyLabels.t); tidyLabels.t = setTimeout(() => { const box = e => e.getBoundingClientRect(), kept = [...document.querySelectorAll('#map .pin')].map(box), l = [...document.querySelectorAll('#map .runlab')]; l.sort((a, b) => (b.dataset.k === 'kSun') - (a.dataset.k === 'kSun')).forEach(e => { const r = box(e), hit = kept.some(k => r.left < k.right + 2 && r.right > k.left - 2 && r.top < k.bottom + 2 && r.bottom > k.top - 2); e.style.visibility = hit ? 'hidden' : ''; if (!hit) kept.push(r); }); }, 60); }
 const pin = (p, s) => L.marker(p.pin && !p.street ? p.pin : [p.lat, p.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="pin">${esc(s)}</span>` }) });
 function drawRoute() {
   if (!map) return; drawBase(); L0.route.clearLayers(); const sel = chosen(); if (!sel) return; const oth = sel === res.fastest ? res.darb : res.fastest, rr = { renderer: L0.rd.route, pane: 'route', interactive: false };
   if (oth && oth !== sel && !S.needs.one) L.polyline(oth.r.pts.map(ll), { ...rr, color: C.dim, weight: 4, dashArray: '1 9', lineCap: 'round' }).addTo(L0.route);
   L.polyline(sel.r.pts.map(ll), { ...rr, color: C.panel, weight: 13, lineJoin: 'round' }).addTo(L0.route); L.polyline(sel.r.pts.map(ll), { ...rr, color: C.ink, weight: 10, lineJoin: 'round' }).addTo(L0.route);
   sel.segs.forEach((s, i) => { const nx = sel.segs[i + 1], pts = s.pts.concat(nx ? [nx.pts[0]] : [sel.r.pts[sel.r.pts.length - 1]]), a = (i ? pts : [sel.r.pts[0]].concat(pts)).map(ll), sunny = s.kind === 'sun', maybe = s.kind === 'maybe'; L.polyline(a, { ...rr, color: sunny ? '#fff3d6' : maybe ? C.panel : C.shade, weight: 7, lineCap: 'butt' }).addTo(L0.route); if (sunny || maybe) L.polyline(a, { ...rr, color: sunny ? C.sun : C.shade, weight: 7, lineCap: 'butt', dashArray: sunny ? '4 3' : '9 6' }).addTo(L0.route);
-    if (S.needs.cb && s.to - s.from > 45) { const mid = s.pts[s.pts.length >> 1]; L.marker(ll(mid), { keyboard: false, interactive: false, zIndexOffset: 300, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="runlab">${t(sunny ? 'kSun' : maybe ? 'kMaybe' : 'kShade')}</span>` }) }).addTo(L0.route); } });
-  sel.stops.forEach(s => L.marker([s.lat, s.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: '<span class="seat"></span>' }) }).addTo(L0.route)); if (S.screen !== 'go') { pin(S.from, nm(S.from)).addTo(L0.route); fit(); } pin(S.to, nm(S.to)).addTo(L0.route);
+    if (S.needs.cb && s.to - s.from > 45) { const mid = s.pts[s.pts.length >> 1]; L.marker(ll(mid), { keyboard: false, interactive: false, zIndexOffset: 300, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="runlab" data-k="${sunny ? 'kSun' : maybe ? 'kMaybe' : 'kShade'}">${t(sunny ? 'kSun' : maybe ? 'kMaybe' : 'kShade')}</span>` }) }).addTo(L0.route); } });
+  tidyLabels(); sel.stops.forEach(s => L.marker([s.lat, s.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: '', iconSize: [18, 18], html: '<span class="seat"></span>' }) }).addTo(L0.route)); if (S.screen !== 'go') { pin(S.from, nm(S.from)).addTo(L0.route); fit(); } pin(S.to, nm(S.to)).addTo(L0.route);
 }
 function fit() { const c = chosen(); if (!map || !c) return; const w = $('map').clientWidth, h = $('map').clientHeight; if (w < 60 || h < 60) return; map.fitBounds(c.r.pts.map(ll), { paddingTopLeft: [w > 700 ? 90 : 84, h > 420 ? 90 : 62], paddingBottomRight: [w > 700 ? 90 : 84, h > 420 ? 60 : 56], maxZoom: 18.75, animate: false }); }
 function drawMe() { if (!map) return; if (L0.me) L0.me.remove(); L0.me = L.marker(ll(posAt(nav.m, 0)), { keyboard: false, interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [24, 24], html: '<span class="me" style="display:block"></span>' }) }).addTo(map); map.setView(ll(posAt(nav.m, 0)), 18.5, { animate: false }); }
@@ -335,8 +338,11 @@ function readNeeds() {   // only what differs from the chosen options is kept as
   const keep = S.own; S.own = {}; const d = derive(); S.own = keep; const own = {}; for (const k in n) if (n[k] !== d[k]) own[k] = n[k]; return own;
 }
 function openNeeds() { chips(); fill(S.needs); $('d-needs').showModal(); }
+const SCREEN = ['look', 'tel', 'big', 'hc', 'cb', 'nomap', 'voice', 'still', 'vib', 'flash', 'one', 'count', 'stride'];
 function example(i) {
-  const w = small(), L = n => LAND.find(p => p.n[0].startsWith(n)); S.once = {}; S.live = false; S.month = 6; S.minute = 840; S.from = LAND[0]; S.to = LAND[1]; S.mode = 'to'; S.help = {}; const own = { look: S.needs.look, tel: S.needs.tel }; S.own = own;
+  const w = small(), L = n => LAND.find(p => p.n[0].startsWith(n)); S.once = {}; S.live = false; S.month = 6; S.minute = 840; S.from = LAND[0]; S.to = LAND[1]; S.mode = 'to';
+  // an example sets the walk and the limits; what a person chose for seeing, hearing and reading stays on
+  const own = {}, was = S.help; SCREEN.forEach(k => { if (k in S.own) own[k] = S.own[k]; }); S.help = {}; ['colour', 'low', 'deaf', 'simple', 'blind'].forEach(k => { if (was[k] && !(k === 'blind' && S.exBlind)) S.help[k] = true; }); S.own = own; S.exBlind = i === 4 && !S.help.blind;
   if (i === 1) { if (w) S.help.slow = true; else { S.from = L('Mosque'); S.to = L('Al Wahda'); } } if (i === 2) { S.help.slow = true; Object.assign(own, { sun: 3, gap: 150, len: 400 }); } if (i === 3) { S.help.slow = true; own.sun = 3; S.to = LAND[2]; } if (i === 4) S.help.blind = true; if (i === 5) { S.help.wheel = true; S.month = 9; S.minute = 600; if (!w) { S.from = L('Al Wahda'); S.to = L('Mosque'); } } applyNeeds(); paintHome(); go();
 }
 

@@ -9,7 +9,7 @@
 :root[data-theme=light],:root[data-look=light]{color-scheme:light}:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark}:root[data-look=light]{color-scheme:light}
 :root.hc{--panel:light-dark(#fff,#000);--soft:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--dim:light-dark(#000,#fff);--line:light-dark(#000,#fff);--edge:light-dark(#000,#fff);--green:light-dark(#00423e,#7df0df);--tint:light-dark(#fff,#000);--suntx:light-dark(#000,#ffe27a);--stop:light-dark(#8a0000,#ffb0a4);--stopbg:light-dark(#fff,#000)}
 :root.big{--size:21px}
-:root.cb{--shade:light-dark(#0a4fae,#86bcff);--sun:light-dark(#e0610a,#ff9f45);--suntx:light-dark(#8a3a00,#ffb878)}
+:root.cb{--shade:light-dark(#003a8c,#3d85f0);--sun:light-dark(#e0610a,#ffcf87);--suntx:light-dark(#8a3a00,#ffcf87)}
 *{box-sizing:border-box;min-width:0}html{font-size:var(--size)}
 body{margin:0;background:var(--panel);color:var(--ink);font:1rem/1.45 Atkinson,Alexandria,system-ui,sans-serif;height:100dvh;display:grid;grid-template:auto auto minmax(170px,1fr) auto/minmax(0,1fr);overflow:hidden}
 h1,h2,h3,p,ul,ol,dl,dd,fieldset{margin:0;padding:0}ul,ol{list-style:none}[hidden]{display:none!important}fieldset{border:0}

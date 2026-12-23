@@ -1,4 +1,4 @@
-/* DARB, city page. Everything shown comes from city-data.js, made by tools/city-needs.js. */
+/* DARB, city page. Everything shown comes from city-data.js, made by tools/city/city-needs.js. */
 (function () {
   'use strict';
   var C = window.DARB_CITY, $ = function (i) { return document.getElementById(i); }, root = document.documentElement, lang = 0, view = 'shade', STEP = { shade: [10, 20, 40, 100], seats: [0, 20, 40] };
@@ -19,7 +19,7 @@
     goalH: ['Our goal for 2056', 'هدفنا لعام 2056'], goal: ['Every main walk in the city has shade on at least one side, and a seat every 150 metres. The city can start with the streets above, and measure each one after it is built. This is a goal, not a forecast.', 'كل طريق مشي رئيسي في المدينة فيه ظل على جانب واحد على الأقل، ومقعد كل 150 متراً. يمكن للمدينة أن تبدأ بالشوارع أعلاه وتقيس كل شارع بعد تنفيذه. هذا هدف وليس توقعاً.'],
     howH: ['How this was worked out, and its limits', 'كيف حُسب هذا، وحدوده']
   };
-  var HOW = [['The trips are random, between real places on the map. They are not counts of real people.', 'الرحلات عشوائية بين أماكن حقيقية على الخريطة، وليست إحصاء لأشخاص حقيقيين.'], ['A seat that is missing from OpenStreetMap looks like a missing seat here. Someone should check on the street first.', 'المقعد غير المسجل في OpenStreetMap يظهر هنا كأنه غير موجود. يجب التحقق في الشارع أولاً.'], ['About two thirds of the buildings have no height on the map, so 12 m is assumed for them. Awnings and most trees are not on the map.', 'نحو ثلثي المباني بلا ارتفاع على الخريطة، فنفترض 12 م. المظلات ومعظم الأشجار غير مسجلة.'], ['Anyone can run it again: tools/city-needs.js. Map saved on {d}.', 'يمكن لأي شخص إعادة الحساب: tools/city-needs.js. حُفظت الخريطة في {d}.']];
+  var HOW = [['The trips are random, between real places on the map. They are not counts of real people.', 'الرحلات عشوائية بين أماكن حقيقية على الخريطة، وليست إحصاء لأشخاص حقيقيين.'], ['A seat that is missing from OpenStreetMap looks like a missing seat here. Someone should check on the street first.', 'المقعد غير المسجل في OpenStreetMap يظهر هنا كأنه غير موجود. يجب التحقق في الشارع أولاً.'], ['About two thirds of the buildings have no height on the map, so 12 m is assumed for them. Awnings and most trees are not on the map.', 'نحو ثلثي المباني بلا ارتفاع على الخريطة، فنفترض 12 م. المظلات ومعظم الأشجار غير مسجلة.'], ['Anyone can run it again: tools/city/city-needs.js. Map saved on {d}.', 'يمكن لأي شخص إعادة الحساب: tools/city/city-needs.js. حُفظت الخريطة في {d}.']];
   function t(k, v) { var s = (T[k] || k)[lang]; for (var q in v || {}) { s = s.split('{' + q + '}').join(v[q]); } return s; }
   var css = function (n) { return getComputedStyle(root).getPropertyValue(n).trim(); }, still = matchMedia('(prefers-reduced-motion:reduce)').matches, map, dots, lines, tiles = false;
   try {
