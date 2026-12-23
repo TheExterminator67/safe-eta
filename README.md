@@ -1,6 +1,6 @@
-# Safe ETA
+# Darb
 
-A walking planner for Abu Dhabi. Navigation optimises time and ignores the body, so the shortest walk can be the one in full sun. Safe ETA follows the sun, the shadows of buildings, trees and covered walkways, and the places to rest, then picks a slightly longer route that fits the person walking (older adult, reduced mobility, child, adult).
+A walking planner for Abu Dhabi. Navigation optimises time and ignores the body, so the shortest walk can be the one in full sun. Darb follows the sun, the shadows of buildings, trees and covered walkways, and the places to rest, then picks a slightly longer route that fits the person walking (older adult, reduced mobility, child, adult).
 
 **Website:** https://theexterminator67.github.io/safe-eta/
 
