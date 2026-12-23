@@ -1,0 +1,38 @@
+// Saves the walking map of central Abu Dhabi as small files the website can open at once (and offline).
+// Runs in the website's deploy step (.github/workflows/pages.yml). Data: OpenStreetMap contributors, ODbL.
+const fs = require('fs'), path = require('path'), ST = require('../web/streets.js');
+const OUT = process.argv[2] || path.join(__dirname, '..', 'web', 'data');
+const REGIONS = [
+  ['Downtown west', [24.44, 54.31, 24.51, 54.36]], ['Downtown east', [24.44, 54.36, 24.51, 54.41]],
+  ['Masdar City', [24.41, 54.59, 24.45, 54.63]], ['Yas Island', [24.47, 54.58, 24.51, 54.62]],
+  ['Grand Mosque', [24.40, 54.46, 24.43, 54.49]], ['Saadiyat', [24.51, 54.39, 24.55, 54.45]]
+];
+const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function get(bb) {
+  let last; for (let n = 0; n < 8; n++) {
+    const h = HOSTS[n % HOSTS.length];
+    try {
+      const r = await fetch(h, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Darb-student-project/1.0 (github.com/TheExterminator67/safe-eta)' }, body: 'data=' + encodeURIComponent(ST.query(bb)), signal: AbortSignal.timeout(150000) });
+      if (!r.ok) { throw new Error('HTTP ' + r.status); } const j = await r.json(); if (!j.elements || !j.elements.length) { throw new Error('empty'); } return j;
+    } catch (e) { last = e; console.log('  ' + h + ': ' + e.message); await sleep(6000); }
+  } throw last;
+}
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const all = { buildings: [], covered: [], trees: [], refuges: [], ways: [], withHeight: 0 }, done = [];
+  for (const [name, bb] of REGIONS) {
+    try { const f = ST.parse(await get(bb)); console.log(name, 'ways', f.ways.length, 'buildings', f.buildings.length, 'with height', f.withHeight, 'trees', f.trees.length, 'places', f.refuges.length); for (const k of ['buildings', 'covered', 'trees', 'refuges', 'ways']) { for (const x of f[k]) { all[k].push(x); } } done.push(bb); }
+    catch (e) { console.log(name, 'SKIPPED', e.message); }
+    await sleep(3000);
+  }
+  if (done.length < 2) { console.log('Too little data; the site will use live map data.'); process.exit(1); }
+  // regions share edges: drop repeats
+  const uniq = (l, k) => { const s = new Set(); return l.filter(x => { const q = k(x); if (s.has(q)) { return false; } s.add(q); return true; }); };
+  all.ways = uniq(all.ways, w => w.id); all.buildings = uniq(all.buildings, b => b.p[0] + '|' + b.p[1] + '|' + b.h); all.trees = uniq(all.trees, String); all.refuges = uniq(all.refuges, r => r.lat + ',' + r.lon + r.type); all.covered = uniq(all.covered, String);
+  const T = ST.pack(all); let bytes = 0;
+  for (const k of Object.keys(T)) { const s = JSON.stringify(T[k]); bytes += s.length; fs.writeFileSync(path.join(OUT, k + '.json'), s); }
+  const west = REGIONS[0][1], east = REGIONS[1][1], reg = done.filter(r => r !== west && r !== east); if (done.includes(west) && done.includes(east)) { reg.push([west[0], west[1], east[2], east[3]]); } else { reg.push(...done.filter(r => r === west || r === east)); }
+  fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify({ built: new Date().toISOString().slice(0, 10), regions: reg, tiles: Object.keys(T), counts: { buildings: all.buildings.length, withHeight: all.buildings.filter(b => b.r).length, streets: all.ways.length, trees: all.trees.length, places: all.refuges.length }, credit: 'OpenStreetMap contributors (ODbL)' }));
+  console.log('Saved', Object.keys(T).length, 'map squares,', Math.round(bytes / 1024), 'KB');
+})();
