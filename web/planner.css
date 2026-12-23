@@ -9,7 +9,8 @@
 :root[data-theme=light],:root[data-look=light]{color-scheme:light}:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark}:root[data-look=light]{color-scheme:light}
 :root.hc{--panel:light-dark(#fff,#000);--soft:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--dim:light-dark(#000,#fff);--line:light-dark(#000,#fff);--edge:light-dark(#000,#fff);--green:light-dark(#00423e,#7df0df);--tint:light-dark(#fff,#000);--suntx:light-dark(#000,#ffe27a);--stop:light-dark(#8a0000,#ffb0a4);--stopbg:light-dark(#fff,#000)}
 :root.big{--size:21px}
-:root.cb{--shade:light-dark(#003a8c,#3d85f0);--sun:light-dark(#e0610a,#ffcf87);--suntx:light-dark(#8a3a00,#ffcf87)}
+:root.cb{--shade:light-dark(#003a8c,#3d85f0);--sun:light-dark(#e0610a,#ffcf87);--suntx:light-dark(#8a3a00,#ffcf87);--green:light-dark(#003a8c,#8ab8ff);--on:light-dark(#ffffff,#061225);--ground:light-dark(#e8eaf0,#0b111d);--road:light-dark(#ffffff,#2a3852);--path:light-dark(#ffffff,#36466a);--bld:light-dark(#ccd1dc,#1f2b42);--bldl:light-dark(#aeb6c6,#33435f);--tree:light-dark(#9aa9b8,#4a5d7d)}
+:root.cb:not(.hc){--panel:light-dark(#fdfdff,#101827);--soft:light-dark(#edf0f7,#1b2740);--ink:light-dark(#101c33,#eef3fb);--dim:light-dark(#47536b,#b4c0d6);--line:light-dark(#cfd6e4,#33425f);--edge:light-dark(#6b7690,#8292b3);--tint:light-dark(#e1eafa,#1a2e52)}
 *{box-sizing:border-box;min-width:0}html{font-size:var(--size)}
 body{margin:0;background:var(--panel);color:var(--ink);font:1rem/1.45 Atkinson,Alexandria,system-ui,sans-serif;height:100dvh;display:grid;grid-template:auto auto minmax(170px,1fr) auto/minmax(0,1fr);overflow:hidden}
 h1,h2,h3,p,ul,ol,dl,dd,fieldset{margin:0;padding:0}ul,ol{list-style:none}[hidden]{display:none!important}fieldset{border:0}
@@ -105,3 +106,14 @@ table{table-layout:fixed;width:100%;border-collapse:collapse;margin:10px 0}th,td
 
 .trip h1{margin-bottom:6px}.note .link{margin-inline-end:10px}
 a.link{display:inline-block;min-height:44px;line-height:44px;padding:0 2px}
+
+/* the colours, shown the moment colour-blind mode is chosen */
+.samp{display:flex;align-items:center;gap:8px;margin-top:9px;font-weight:700}.samp i{width:54px;height:12px;border-radius:6px;background:var(--shade)}.samp .k-sun{margin-inline-start:10px;background:repeating-linear-gradient(115deg,var(--sun) 0 4px,light-dark(#fff3d6,#5a3d05) 4px 7px)}
+/* voice mode: one button as big as the screen */
+#vm{position:fixed;inset:0;z-index:2500;background:#04110f;color:#fff;display:flex;flex-direction:column}
+#vm-go{flex:1;min-height:0;overflow:auto;width:100%;border:0;background:none;color:inherit;padding:28px 24px;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:20px;text-align:center}#vm-go:focus-visible{outline:4px solid #ffe27a;outline-offset:-8px}
+#vm .ring{flex:none;width:clamp(96px,22vmin,180px);aspect-ratio:1;border-radius:50%;background:#67d0c1;color:#04110f;display:grid;place-items:center}#vm .ring svg{width:46%;height:46%}#vm[data-state=ear] .ring{background:#ffe27a;box-shadow:0 0 0 16px #ffe27a33;animation:vp 1.3s ease-in-out infinite}#vm[data-state=talk] .ring{background:#fff}@keyframes vp{50%{box-shadow:0 0 0 34px #ffe27a1f}}.still #vm .ring{animation:none!important}
+#vm-state{font:600 clamp(1.15rem,3.6vmin,1.6rem)/1.25 Alexandria,sans-serif;color:#ffe27a}#vm-said{font-size:clamp(1.4rem,4.4vmin,2.4rem);line-height:1.32;max-width:30ch;font-weight:700;text-wrap:balance}#vm-you{font-size:1.1rem;color:#cfe3de;min-height:1.4em}
+#vm-f{display:flex;align-items:center;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#0c211d;flex-wrap:wrap}#vm-f label{flex:1 0 100%;font-size:.95rem;color:#cfe3de}#vm-q{flex:1 1 180px;min-height:50px;border-radius:12px;border:2px solid #7f9a92;background:#04110f;color:#fff;padding:0 14px;font-size:1.05rem}#vm .second{background:none;color:#fff;border-color:#7f9a92}#vm input:focus-visible,#vm .second:focus-visible{outline-color:#ffe27a}
+#b-talk{display:none;width:100%;min-height:64px;font-size:1.2rem;margin-bottom:12px}.nomap #b-talk{display:flex}
+@media(prefers-reduced-motion:reduce){#vm .ring{animation:none!important}}

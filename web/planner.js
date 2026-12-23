@@ -37,10 +37,12 @@ const ICON = { fits: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 13
 const store = { get(k, s) { try { return JSON.parse((s ? sessionStorage : localStorage).getItem(k) || 'null'); } catch (e) { return null; } }, put(k, v, s) { try { (s ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
 
 // ---------- voice, vibration, flash, status ----------
+const V = { on: false, state: 'idle', then: null, hook: null, last: '', n: 0, rec: null, em: 0 };   // voice mode, see below
 const VL = { en: 'en-GB', ar: 'ar-AE', ur: 'ur-PK', hi: 'hi-IN' };
-function say(s, force, lang) { if (!force && !S.needs.voice) return true; if (!('speechSynthesis' in window)) return false; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s), w = lang || (S.lang ? 'ar' : 'en'); u.lang = VL[w]; u.rate = S.needs.one ? .85 : .95; const v = speechSynthesis.getVoices().find(x => x.lang.replace('_', '-') === VL[w]) || speechSynthesis.getVoices().find(x => x.lang.startsWith(w)); if (v) u.voice = v; speechSynthesis.speak(u); return true; } catch (e) { return false; } }
-function hush() { try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
-function tell(s) { $('live').textContent = ''; setTimeout(() => { $('live').textContent = s; }, 60); say(s); }
+function utter(s, lang) { const u = new SpeechSynthesisUtterance(s), w = lang || (S.lang ? 'ar' : 'en'); u.lang = VL[w]; u.rate = S.needs.one ? .85 : .95; const v = speechSynthesis.getVoices().find(x => x.lang.replace('_', '-') === VL[w]) || speechSynthesis.getVoices().find(x => x.lang.startsWith(w)); if (v) u.voice = v; return u; }
+function say(s, force, lang) { if (V.on) { if (V.hook) V.hook(s); return true; } if (!force && !S.needs.voice) return true; if (!('speechSynthesis' in window)) return false; try { speechSynthesis.cancel(); speechSynthesis.speak(utter(s, lang)); return true; } catch (e) { return false; } }
+function hush() { if (V.on) return; try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+function tell(s) { if (V.on) return say(s); $('live').textContent = ''; setTimeout(() => { $('live').textContent = s; }, 60); say(s); }
 const canBuzz = 'vibrate' in navigator && matchMedia('(pointer:coarse)').matches, buzz = side => { try { return navigator.vibrate(side === 'left' ? [160] : side === 'right' ? [70, 60, 70, 60, 70] : [300]); } catch (e) { return false; } };
 function alertTurn(mod) { const sd = /left/.test(mod) ? 'left' : /right/.test(mod) ? 'right' : mod === 'arrive' ? 'arrive' : ''; if (!sd) return; if (S.needs.vib) buzz(sd); if (S.needs.flash) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); clearTimeout(alertTurn.t); alertTurn.t = setTimeout(() => f.classList.remove('on'), 1600); } }
 function msg(s, id) { const e = $(id || 'q-msg'); e.hidden = !s; e.textContent = s || ''; if (s) tell(s); }
@@ -55,7 +57,7 @@ function setHelp(k, v, quiet) {
   S.help[k] = v; for (const f in HELP[k]) delete S.own[f];   // the newest choice wins over an older setting
   if (k === 'blind') S.exBlind = false;
   applyNeeds(); const nme = t('h_' + k), s = v ? `${nme}. ${t('e_' + k)}` : t('off_', { x: nme });
-  if (!quiet) { const e = $('chip-msg'); e.hidden = false; e.innerHTML = `${v ? '<b>' + esc(nme) + '.</b> ' : ''}${esc(v ? t('e_' + k) : s)}${v && k === 'blind' ? ' ' + esc(t('sr')) : ''}${v && (k === 'tired' || k === 'cane') ? ` <button type="button" class="link" data-do="needs">${t('setLim')}</button>` : ''}`; tell(s); if (v && k === 'deaf') alertTurn('left'); }
+  if (!quiet) { const e = $('chip-msg'); e.hidden = false; e.innerHTML = `${v ? '<b>' + esc(nme) + '.</b> ' : ''}${esc(v ? t('e_' + k) : s)}${v && k === 'blind' ? ' ' + esc(t('sr')) : ''}${v && (k === 'tired' || k === 'cane') ? ` <button type="button" class="link" data-do="needs">${t('setLim')}</button>` : ''}${v && k === 'colour' ? `<span class="samp" aria-hidden="true"><i class="k-shade"></i>${t('kShade')}<i class="k-sun"></i>${t('kSun')}</span><button type="button" class="link" data-do="seeit">${t('seeIt')}</button>` : ''}`; if (v && k === 'blind') return vOpen(); tell(s); if (v && k === 'deaf') alertTurn('left'); }
 }
 // the trusted number is kept as plain text, the way the earlier version saved it, so both can read it and neither wipes it
 let telSaved = ''; const savedTel = () => { try { let v = localStorage.getItem('darb-contact') || ''; if (v[0] === '"') v = JSON.parse(v); return typeof v === 'string' && /\d/.test(v) ? v : ''; } catch (e) { return ''; } };
@@ -190,8 +192,9 @@ function compare() {
 // ---------- the walk: GPS or a preview ----------
 function posAt(m, d) { const p = m.r.pts; let a = 0; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (a + l >= d || i === p.length - 1) { const f = l ? Math.min(1, Math.max(0, (d - a) / l)) : 0; return [p[i - 1][0] + f * (p[i][0] - p[i - 1][0]), p[i - 1][1] + f * (p[i][1] - p[i - 1][1])]; } a += l; } return p[0]; }
 function snap(m, q) { const p = m.r.pts; let a = 0, best = { d: 1e9, at: 0 }; for (let i = 1; i < p.length; i++) { const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], L2 = dx * dx + dy * dy || 1, f = Math.max(0, Math.min(1, ((q[0] - p[i - 1][0]) * dx + (q[1] - p[i - 1][1]) * dy) / L2)), d = Math.hypot(p[i - 1][0] + f * dx - q[0], p[i - 1][1] + f * dy - q[1]); if (d < best.d) best = { d, at: a + f * Math.sqrt(L2) }; a += Math.sqrt(L2); } return best; }
-function startWalk(gps) { const m = chosen(); if (!m || m.verdict.status === 'over') return; endWalk(); nav = { m, legs: legs(m), d: 0, i: -1, mode: 'preview', play: !S.needs.nomap && !S.needs.still, near: false, crossed: {}, pos: null, acc: null, seen: 0, off: 0, watch: null, t0: nowMin() }; show('go'); drawRoute(); drawMe(); stepTo(0); last = performance.now(); requestAnimationFrame(tick); if (gps || S.from.me) useGps(gps); }
-function endWalk() { if (nav && nav.watch !== null) navigator.geolocation.clearWatch(nav.watch); nav = null; hush(); if (L0 && L0.me) { L0.me.remove(); L0.me = null; } }
+function startWalk(gps) { const m = chosen(); if (!m || m.verdict.status === 'over') return; endWalk(); nav = { m, legs: legs(m), d: 0, i: -1, mode: 'preview', play: !S.needs.nomap && !S.needs.still, near: false, crossed: {}, pos: null, acc: null, seen: 0, off: 0, watch: null, t0: nowMin() }; show('go'); drawRoute(); drawMe(); stepTo(0); last = performance.now(); requestAnimationFrame(tick); stayOn(); if (gps || S.from.me) useGps(gps); }
+let awake = null; const stayOn = () => { if (nav && !awake && 'wakeLock' in navigator && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(w => { awake = w; w.addEventListener('release', () => { awake = null; }); if (!nav) w.release(); }).catch(() => { /* the phone said no */ }); }; document.addEventListener('visibilitychange', () => stayOn());   // the screen must not lock during a walk
+function endWalk() { if (awake) awake.release().catch(() => { /* already off */ }); if (nav && nav.watch !== null) navigator.geolocation.clearWatch(nav.watch); nav = null; hush(); if (L0 && L0.me) { L0.me.remove(); L0.me = null; } }
 function useGps(keep) {
   if (!nav) return; if (!navigator.geolocation) return msg(t('gpsNo'), 'g-msg'); nav.mode = 'gps'; nav.play = false; nav.seen = 0; paintNav();
   nav.watch = navigator.geolocation.watchPosition(e => {
@@ -311,6 +314,104 @@ let maybe = null;
 async function heard(alts) { let hit = null; const cl = a => a.replace(/^(take me to|go to|walk to|i want to go to|to|خذني إلى|أريد الذهاب إلى|إلى)\s+/i, '').trim(); for (const a of alts) { const l = search(cl(a)); if (l.length) { hit = l[0]; break; } } if (!hit && !small()) { const l = await searchAll(cl(alts[0]), true); if (l) hit = l[0]; } if (!hit) return msg(t('heard', { x: alts[0] })); maybe = hit; $('confirm-t').textContent = t('didSay', { x: nm(hit) }); $('confirm').hidden = false; tell($('confirm-t').textContent); $('c-yes').focus(); }
 function command(alts) { const s = norm(alts.join(' ')), is = r => r.test(s); if (is(/where|اين/)) msg(whereText(), 'g-msg'); else if (is(/next|التالي/)) { if (!$('g-next').disabled) $('g-next').click(); } else if (is(/repeat|again|كرر/)) $('g-rep').click(); else if (is(/help|مساعد/)) help(); else if (is(/pause|stop|توقف/)) { nav.play = false; paintNav(); tell(t('paused')); } else if (is(/play|resume|start|continue|تابع/)) { nav.play = nav.mode === 'preview'; paintNav(); } else if (is(/exit|quit|خروج/)) $('g-exit').click(); else msg(t('cmdHint'), 'g-msg'); }
 
+// ---------- voice mode: the whole screen is one button, and everything is done by talking ----------
+const vHas = (s, k) => ({
+  yes: /\b(yes|yeah|yep|yup|correct|right|ok|okay|sure)\b|نعم|ايوه|صحيح|تمام/, no: /\b(no|nope|wrong|cancel)\b|(^|\s)(لا|غلط)(\s|$)/, leave: /\b(leave|exit|quit|close)\b.*\bvoice|\bvoice\b.*\boff\b|اخرج من وضع الصوت/, repeat: /\b(repeat|again|pardon|what did you say)\b|كرر|اعد/,
+  help: /^(help|help me)$|what can i say|\boptions\b|^مساعد/, em: /\b(emergency|ambulance)\b|طوارئ|اسعاف/, over: /\b(start over|new place|new walk|go back|change place)\b|من جديد|مكان اخر/, here: /\b(here|my location|current location|where i am)\b|هنا|موقعي/,
+  start: /\b(start|begin|go|ready|lets go)\b|ابدا|جاهز|يلا/, steps: /\b(steps?|route|directions|whole)\b|خطوات|الطريق/, later: /\b(later|cooler|another time)\b|لاحقا|ابرد/, next: /\b(next|done|continue)\b|التالي/, where: /\bwhere\b|اين/, left: /\b(how far|how long|how much|left|remaining)\b|كم/, stop: /\b(stop|end|finish)\b|توقف|انهاء/
+})[k].test(norm(s));
+const vAny = (alts, k) => alts.some(a => vHas(a, k)), vText = s => S.lang ? s.replace(/(\d) ?°C/g, '$1 درجة') : s.replace(/(\d) min\b/g, '$1 minutes').replace(/\b1 minutes/g, '1 minute').replace(/(\d) m\b/g, '$1 metres').replace(/°C/g, ' degrees');
+function vBeep(f) { try { V.ac = V.ac || new (window.AudioContext || window.webkitAudioContext)(); const o = V.ac.createOscillator(), g = V.ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, V.ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, V.ac.currentTime + .16); o.connect(g).connect(V.ac.destination); o.start(); o.stop(V.ac.currentTime + .17); } catch (e) { /* no sound */ } }
+function vPaint(st) { V.state = st; $('vm').dataset.state = st; $('vm-state').textContent = t(st === 'talk' ? 'vTalking' : st === 'ear' ? 'vEar' : V.em ? 'vCall' : 'vTap'); }
+function vQuiet() { V.n++; if (V.rec) { const r = V.rec; V.rec = null; try { r.abort(); } catch (e) { /* stopped */ } } try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+function vSay(s, after) {   // one sentence at a time: some browsers cut long speech off
+  s = vText(s); vQuiet(); V.last = s; const id = V.n, parts = (s.match(/[^.!?؟]+[.!?؟]*/g) || [s]).map(x => x.trim()).filter(Boolean), can = 'speechSynthesis' in window; $('vm-said').textContent = s; vPaint('talk'); let i = 0;
+  const next = () => {
+    if (id !== V.n || !V.on) return; if (i >= parts.length || V.fast || !can) { vPaint('idle'); if (!can) $('live').textContent = s; if (after) after(); return; }
+    const p = parts[i++], u = utter(p); let over = false, tm = 0; const fin = () => { if (!over) { over = true; clearTimeout(tm); next(); } }; u.onend = fin; u.onerror = fin; tm = setTimeout(fin, 2500 + p.length * 120); try { speechSynthesis.speak(u); } catch (e) { fin(); }
+  };
+  setTimeout(next, 60);
+}
+function vAsk(s, then) { V.then = then; V.asked = s; V.miss = 0; vSay(s, () => vListen()); }
+function vListen(byTap) {
+  if (!V.on) return; const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R || V.noMic) { vPaint('idle'); if (!V.told) { V.told = true; const keep = V.last; return vSay(t('vNoMic') + ' ' + keep, () => $('vm-q').focus()); } return $('vm-q').focus(); }
+  vQuiet(); const id = V.n;
+  try {
+    const r = V.rec = new R(); r.lang = recLang(); r.maxAlternatives = 4; let got = false;
+    r.onresult = e => { if (id !== V.n) return; got = true; V.rec = null; vBeep(520); vHeard([...e.results[0]].map(a => a.transcript)); };
+    r.onerror = e => { if (id !== V.n) return; got = true; V.rec = null; if (/not-allowed/.test(e.error) && byTap || e.error === 'service-not-allowed' && byTap || e.error === 'audio-capture' || e.error === 'language-not-supported') { V.noMic = true; return vListen(); } if (e.error === 'network') return vSay(t('vNet')); vMissed(); };
+    r.onend = () => { if (id === V.n && !got) { V.rec = null; vMissed(); } }; r.start(); vPaint('ear'); vBeep(880); if (canBuzz) buzz('left');
+  } catch (e) { V.rec = null; vPaint('idle'); }
+}
+function vMissed() { V.miss = (V.miss || 0) + 1; if (V.miss === 1 && !nav) vSay(t('vMissed') + ' ' + ((V.asked || '').match(/[^.!?؟]+[.!?؟]*\s*$/) || [''])[0].trim()); else vPaint('idle'); }
+function vTapped() {
+  if (V.em) { V.em = 0; vQuiet(); vPaint('idle'); location.href = 'tel:998'; return; } if (V.first) { V.first = false; return vWhere(true); }
+  if (V.state === 'ear') { if (V.rec) try { V.rec.stop(); } catch (e) { /* stopped */ } return; } vListen(true);
+}
+function vHeard(alts) {
+  $('vm-you').textContent = t('vYou', { x: alts[0] }); V.miss = 0; if (V.em) { V.em = 0; return vSay(t('vEmOff')); }
+  if (vAny(alts, 'leave')) return vClose(); if (vAny(alts, 'em')) return vEmergency(); if (vAny(alts, 'repeat')) return nav ? vSay(speakLeg(Math.max(0, nav.i))) : vAsk(V.asked || V.last, V.then);
+  if (vAny(alts, 'over')) return vWhere(); if (vAny(alts, 'help')) return nav ? vSay(t('vWalkHelp')) : vAsk(t('vHelp') + ' ' + (V.asked || ''), V.then);
+  if (V.then) V.then(alts); else vWhere();
+}
+function vEmergency() { const id = V.em = Date.now(); vSay(t('vEmerg'), () => { vPaint('idle'); setTimeout(() => { if (V.em === id && V.on) { V.em = 0; vSay(t('vEmOff')); } }, 10000); }); }
+// places: forgiving about how speech recognition spells Arabic names, by comparing the consonants
+const vBones = s => norm(s).replace(/\b(the|al|el|ad|as|ar|street|st)\b/g, '').replace(/(^|\s)ال/g, '').replace(/ph/g, 'f').replace(/[ck]h?|q/g, 'k').replace(/th|dh|z/g, 's').replace(/[aeiouywh\s-]|[اويىءئؤه]/g, '').replace(/(.)\1+/g, '$1');
+function vNear(a, b) { if (!a || !b) return 0; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return 1 - d[a.length][b.length] / Math.max(a.length, b.length); }
+const vClean = a => a.replace(/^\s*(please\s+)?(((can|could) you\s+)?(take|walk|bring|guide) me to|i('?d like| want| need) to (go|walk|get) to|(go|walk|get) to|to|my destination is|i am (at|in|near)|i'm (at|in|near)|from|خذني إلى|خذني الى|أريد الذهاب إلى|اريد الذهاب الى|أنا في|انا في|إلى|الى)\s+/i, '').replace(/^\s*the\s+/i, '').replace(/[\s,.]*(please|من فضلك)?[\s.?!]*$/i, '').trim();
+async function vFind(alts) {
+  const old = S.mode; S.mode = 'any'; let l = []; for (const a of alts) { const q = vClean(a); if (q) l = l.concat(search(q)); } S.mode = old;
+  if (!l.length) l = alts.flatMap(a => { const q = vBones(vClean(a)); return q.length < 2 ? [] : PLACES.map(p => [p, Math.max(...(p.n || [p.name]).map(n => vNear(q, vBones(n))))]).filter(x => x[1] >= .7); }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  if (!l.length && !small()) l = (await searchAll(vClean(alts[0]), true)) || []; const seen = {}; return l.filter(p => { const k = nm(p); return seen[k] ? false : (seen[k] = 1); }).slice(0, 3);
+}
+const vNum = alts => { const s = norm(alts.join(' ')); return /\b(1|one|won|first)\b|واحد|الاول/.test(s) ? 0 : /\b(2|two|too|second)\b|اثن|الثاني/.test(s) ? 1 : /\b(3|three|third)\b|ثلاث|الثالث/.test(s) ? 2 : -1; };
+async function vPick(alts, ok, again) {
+  vPaint('talk'); $('vm-said').textContent = t('searching'); const l = await vFind(alts); if (!V.on) return; const retry = a => vPick(a, ok, again);
+  if (!l.length) return vAsk(t('vNone', { x: vClean(alts[0]) || alts[0] }), retry);
+  if (l.length === 1) return vAsk(t('vRight', { x: nm(l[0]) }), a => vAny(a, 'no') ? again() : vAny(a, 'yes') ? ok(l[0]) : retry(a));
+  vAsk(t('vMany', { n: l.length, x: l.map((p, i) => t('vN' + (i + 1)) + ': ' + nm(p)).join('. ') }), a => { const i = vNum(a); if (i >= 0 && l[i]) return ok(l[i]); if (vAny(a, 'no')) return again(); retry(a); });
+}
+function vWhere(first) { V.hook = null; if (S.screen !== 'home') show('home'); vAsk((first === true ? t('vHello') + ' ' : '') + t('vWhere'), a => vPick(a, p => { S.to = p; vFrom(); }, vWhere)); }
+const vCanGps = () => !!navigator.geolocation && !small();
+function vFrom(ask) {
+  const other = p => { S.from = p; vGo(); }, again = () => vFrom(true);
+  if (S.from && !S.from.me && ask !== true && S.from !== S.to) return vAsk(t('vFromIs', { x: nm(S.from) }), a => vAny(a, 'no') ? again() : vAny(a, 'yes') ? vGo() : vAny(a, 'here') && vCanGps() ? vHere() : vPick(a, other, again));
+  vAsk(t(vCanGps() ? 'vFrom' : 'vFromNo'), a => vAny(a, 'here') && vCanGps() ? vHere() : vPick(a, other, again));
+}
+function vHere() {
+  vSay(t('gpsWait')); const lost = k => { S.from = null; vSay(t(k), () => vFrom(true)); };
+  navigator.geolocation.getCurrentPosition(e => { if (!V.on) return; const p = { lat: e.coords.latitude, lon: e.coords.longitude, me: 1 }; if (far(p, { lat: 24.45, lon: 54.5 }) > 60000) return lost('locFar'); S.from = p; vGo(); }, () => { if (V.on) lost('vNoGps'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+async function vGo() { if (S.from === S.to) return vSay(t('vSame'), () => { S.from = null; vFrom(true); }); if (far(S.from, S.to) > 4000) return vSay(t('tooFar'), () => vWhere()); S.mode = 'to'; vSay(t('loading')); await go(); if (V.on) vResult(); }
+async function vResult() {
+  V.hook = null; if (!res || !ctx) return vAsk(t('vFail'), a => vAny(a, 'no') ? vWhere() : vGo());
+  for (let i = 0; i < 80 && res && res.advice && res.advice[0] && res.advice[0].k === 'search'; i++) await new Promise(r => setTimeout(r, 100)); if (!V.on || !res) return; if (res.none) return vSay(t('none') + '. ' + t('noPath'), () => vWhere());
+  const d = res.darb, b = [...document.querySelectorAll('#s-route [data-do]')].find(x => ['cool', 'gap', 'later'].includes(x.dataset.do) && !x.closest('#best')), offer = b ? b.textContent.trim() : '', take = () => { b.click(); vResult(); };
+  if (!d) { const why = [t('none') + '.', ...reasons(res.nearest, 'over')].join(' '); return offer ? vAsk(why + ' ' + t('vOffer', { x: offer }), a => vAny(a, 'yes') ? take() : vAny(a, 'no') ? vWhere() : vResult()) : vSay(why, () => vWhere()); }
+  const l = legs(d), hot = $('heat').querySelector('.heat b'), n = l.filter(x => x.mod && x.mod !== 'arrive' && x.mod !== 'straight').length;
+  const bits = [t('vRes', { x: nm(S.to), a: r0(d.min), b: m10(d.len) }) + stepsN(d.len) + '.', sunText(d) + '.', t('vTurns', { n, c: d.crossings }), hot ? hot.textContent : '', ...(hasLimits() ? reasons(d, 'unknown') : []), offer ? t('vLater', { x: offer }) : '', t('vStartQ')];
+  const list = () => l.map((x, i) => x.mod === 'arrive' ? x.txt + '.' : (i + 1) + ': ' + x.txt + ', ' + t('mN', { n: m10(x.end - x.at) }) + stepsN(x.end - x.at) + '.').join(' ');
+  const then = a => vAny(a, 'steps') ? vAsk(list() + ' ' + t('vStartQ'), then) : vAny(a, 'later') && offer ? take() : vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vReady() : vAsk(t('vStartQ'), then);
+  vAsk(bits.filter(Boolean).join(' '), then);
+}
+function vReady() { vAsk(t('vSafe'), a => vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vWalk() : vReady()); }
+function vWalk() {
+  let first = true; V.hook = s => { const p = first && nav && nav.mode === 'preview' && !S.from.me; first = false; vSay(s + (p ? ' ' + t('vPractice') : nav && nav.legs[Math.max(0, nav.i)].mod === 'arrive' ? ' ' + t('vAgain') : '')); };
+  V.then = a => {
+    if (!nav || nav.legs[Math.max(0, nav.i)].mod === 'arrive' || vAny(a, 'stop')) return vWhere(); const left = Math.max(1, nav.m.len - nav.d);
+    if (vAny(a, 'next')) return nav.mode === 'gps' ? vSay(speakLeg(Math.max(0, nav.i))) : $('g-next').click(); if (vAny(a, 'left')) return vSay(t('vLeft', { n: m10(left) }) + stepsN(left) + '. ' + t('vEta', { t: $('g-eta').textContent })); if (vAny(a, 'where')) return vSay(whereText()); vSay(t('vWalkHelp'));
+  };
+  if (nav) V.hook(speakLeg(Math.max(0, nav.i))); else startWalk();
+}
+const vRest = () => document.querySelectorAll('body > header, body > main, body > .mapbox, body > .skip');
+function vOpen(wait) {
+  if (V.on) return; if (!S.help.blind) { S.help.blind = true; applyNeeds(); } hush(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); V.on = true; V.em = 0; V.hook = null; V.then = null; $('live').textContent = ''; $('vm').hidden = false; vRest().forEach(e => { e.inert = true; }); $('vm-you').textContent = ''; $('vm-go').focus();
+  if (wait === true) { V.first = true; $('vm-said').textContent = t('vBegin'); return vPaint('idle'); } V.first = false; if (nav) vWalk(); else if (S.screen === 'route' && res) vResult(); else vWhere(true);
+}
+function vClose() { vQuiet(); V.on = false; V.then = V.hook = null; V.em = 0; $('vm').hidden = true; vRest().forEach(e => { e.inert = false; }); $(S.screen === 'home' ? 'h-home' : S.screen === 'route' ? 'h-route' : 'h-go').focus({ preventScroll: true }); $('live').textContent = t('vBye'); }
+function vTyped(e) { e.preventDefault(); const q = $('vm-q').value.trim(); if (!q) return; $('vm-q').value = ''; vQuiet(); if (V.first || !V.then) { V.first = false; V.then = a => vPick(a, p => { S.to = p; vFrom(); }, vWhere); } vHeard([q]); }
+
 // ---------- tell DARB, and health documents ----------
 function readTell(text) {
   const box = $('tell-out'); msg('', 'tell-msg'); if (!text.trim()) return; const p = DarbNeeds.read(text) || {}, n = DarbNeeds.numbers(text), ks = Object.keys(p), yes = ks.filter(k => p[k] > .5), un = ks.filter(k => p[k] > .22 && p[k] <= .5), cant = DarbNeeds.cannot(text);
@@ -345,7 +446,7 @@ function example(i) {
   const w = small(), L = n => LAND.find(p => p.n[0].startsWith(n)); S.once = {}; S.live = false; S.month = 6; S.minute = 840; S.from = LAND[0]; S.to = LAND[1]; S.mode = 'to';
   // an example sets the walk and the limits; what a person chose for seeing, hearing and reading stays on
   const own = {}, was = S.help; SCREEN.forEach(k => { if (k in S.own) own[k] = S.own[k]; }); S.help = {}; ['colour', 'low', 'deaf', 'simple', 'blind'].forEach(k => { if (was[k] && !(k === 'blind' && S.exBlind)) S.help[k] = true; }); S.own = own; S.exBlind = i === 4 && !S.help.blind;
-  if (i === 1) { if (w) S.help.slow = true; else { S.from = L('Mosque'); S.to = L('Al Wahda'); } } if (i === 2) { S.help.slow = true; Object.assign(own, { sun: 3, gap: 150, len: 400 }); } if (i === 3) { S.help.slow = true; own.sun = 3; S.to = LAND[2]; } if (i === 4) S.help.blind = true; if (i === 5) { S.help.wheel = true; S.month = 9; S.minute = 600; if (!w) { S.from = L('Al Wahda'); S.to = L('Mosque'); } } applyNeeds(); paintHome(); go();
+  if (i === 1) { if (w) S.help.slow = true; else { S.from = L('Mosque'); S.to = L('Al Wahda'); } } if (i === 2) { S.help.slow = true; Object.assign(own, { sun: 3, gap: 150, len: 400 }); } if (i === 3) { S.help.slow = true; own.sun = 3; S.to = LAND[2]; } if (i === 4) S.help.blind = true; if (i === 5) { S.help.wheel = true; S.month = 9; S.minute = 600; if (!w) { S.from = L('Al Wahda'); S.to = L('Mosque'); } } applyNeeds(); paintHome(); const p = go(); if (i === 4) p.then(vOpen);
 }
 
 // ---------- wiring ----------
@@ -363,9 +464,11 @@ $('b-lang').onclick = () => language(S.lang ? 0 : 1); $('b-needs').onclick = ope
 $('b-when').onclick = () => { const h = $('when').hidden; $('when').hidden = !h; $('b-when').setAttribute('aria-expanded', h); if (h) $('r-time').focus(); }; $('days').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; S.live = b.dataset.day === 'today'; if (S.live) S.minute = nowMin(); else if (S.minute < 420 || S.minute > 1050) S.minute = 840; S.once = {}; $('best').hidden = true; if (S.live && !S.wx) weather(S.from).catch(() => { S.wx = null; }).then(update); else update(); }; $('b-best').onclick = () => { const h = $('best').hidden; $('best').hidden = !h; $('b-best').setAttribute('aria-expanded', h); if (h) bestTime(); };
 $('r-time').oninput = e => { S.minute = +e.target.value; S.once = {}; update(); }; $('r-time').onchange = () => tell(summary()); $('s-month').onchange = e => { S.month = +e.target.value; S.once = {}; $('best').hidden = true; update(); tell(summary()); };
 $('cards').onchange = e => { S.pick = e.target.value; const v = S.pick; drawRoute(); renderRoute(); const i = document.querySelector(`#cards [value=${v}]`); if (i) i.focus(); };
-$('panel').addEventListener('click', e => { const w = e.target.closest('[data-warn]'); if (w) { const s = W.PROMPTS[w.dataset.warn][w.dataset.l], x = $('heat-x'); x.hidden = false; x.lang = w.dataset.l; x.dir = w.dataset.l === 'en' || w.dataset.l === 'hi' ? 'ltr' : 'rtl'; x.textContent = s; say(s, true, w.dataset.l); return; } const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, v = +b.dataset.v; if (k === 'start') return startWalk(); if (k === 'needs') return openNeeds(); if (k === 'back') return show('home'); if (k === 'retry') { ready = loadIndex(); return go(); } if (k === 'later') S.minute = v; if (k === 'cool') S.once.cool = true; if (k === 'gap') S.once.gap = v; if (k === 'both') S.once.both = true; S.pick = 'darb'; update(); $('h-route').focus({ preventScroll: true }); if (!b.closest('#best')) $('panel').scrollTop = 0; tell(summary()); });
+$('panel').addEventListener('click', e => { const w = e.target.closest('[data-warn]'); if (w) { const s = W.PROMPTS[w.dataset.warn][w.dataset.l], x = $('heat-x'); x.hidden = false; x.lang = w.dataset.l; x.dir = w.dataset.l === 'en' || w.dataset.l === 'hi' ? 'ltr' : 'rtl'; x.textContent = s; say(s, true, w.dataset.l); return; } const b = e.target.closest('[data-do]'); if (!b) return; const k = b.dataset.do, v = +b.dataset.v; if (k === 'start') return startWalk(); if (k === 'needs') return openNeeds(); if (k === 'seeit') return example(1); if (k === 'back') return show('home'); if (k === 'retry') { ready = loadIndex(); return go(); } if (k === 'later') S.minute = v; if (k === 'cool') S.once.cool = true; if (k === 'gap') S.once.gap = v; if (k === 'both') S.once.both = true; S.pick = 'darb'; update(); $('h-route').focus({ preventScroll: true }); if (!b.closest('#best')) $('panel').scrollTop = 0; tell(summary()); });
 $('b-cmp').onclick = compare; $('b-say').onclick = () => { if (!say(summary(), true)) tell(t('noVoice')); }; $('b-steps').onclick = () => { const h = $('steps').hidden; $('steps').hidden = !h; $('b-steps').setAttribute('aria-expanded', h); if (h) $('steps').scrollIntoView({ block: 'nearest' }); };
 $('g-next').onclick = () => { const i = Math.min(nav.legs.length - 1, nav.i + 1); if (nav.legs[i].mod === 'arrive') nav.play = false; stepTo(i); }; $('g-play').onclick = () => { if (nav.d >= nav.m.len - 1) { nav.d = 0; nav.i = -1; } nav.play = !nav.play; paintNav(); }; $('g-rep').onclick = () => { const s = speakLeg(Math.max(0, nav.i)); tell(s); if (!S.needs.voice) say(s, true); }; $('g-voice').onclick = () => { S.own.voice = S.needs.voice = !S.needs.voice; paintNav(); if (S.needs.voice) say(speakLeg(Math.max(0, nav.i))); else hush(); }; $('g-help').onclick = help; $('g-exit').onclick = () => show('route'); $('g-mic').onclick = () => listen(command, 'g-msg'); $('g-gps').onclick = () => { msg('', 'g-msg'); if (nav.mode === 'gps') previewMode(); else useGps(); }; $('g-share').onclick = share; $('share-copy').onclick = () => navigator.clipboard.writeText($('share-t').value).then(() => { $('share-m').textContent = t('copied'); }, () => { $('share-t').select(); $('share-m').textContent = t('copyNo'); });
+$('vm-go').onclick = vTapped; $('vm-x').onclick = vClose; $('b-voice').onclick = $('b-talk').onclick = () => vOpen(); $('vm-f').onsubmit = vTyped; $('vm').addEventListener('keydown', e => { if (e.key === 'Escape') vClose(); });
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !V.on && document.activeElement === body && S.screen === 'home' && !document.querySelector('dialog[open]')) { e.preventDefault(); vOpen(); } });   // space on the first screen starts voice mode
 $('b-size').onclick = () => { const b = body.classList.toggle('mapbig'); $('b-size').textContent = t(b ? 'mapSmall' : 'mapBig'); $('b-size').setAttribute('aria-pressed', b); }; $('b-real').onclick = () => $('d-real').showModal(); $('b-look').onclick = () => { S.own.look = isDark() ? 'light' : 'dark'; store.put('darb-look', S.own.look); applyNeeds(); paintHome(); tell(t(isDark() ? 'nowDark' : 'nowLight')); }; $('skip-map').onclick = e => { e.preventDefault(); if (!S.help.blind) { S.own.nomap = true; applyNeeds(); } $(S.screen === 'home' ? 'q' : S.screen === 'route' ? 'h-route' : 'h-go').focus(); };
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 F.addEventListener('submit', e => { e.preventDefault(); const n = readNeeds(); if (!n) return; S.own = n; S.once = {}; $('d-needs').close(); applyNeeds(); done(); });
@@ -375,7 +478,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { if 
 // ---------- go ----------
 CROP = P.decode(window.DARB_CROP); { const p = store.get('darb-needs', true), h = store.get('darb-home2'); if (p) { S.help = p.help || {}; S.own = p.own || {}; } S.own.look = store.get('darb-look') || ''; if (!S.own.look) { try { const l = localStorage.getItem('darb-theme'); if (l === 'dark' || l === 'light') S.own.look = l; } catch (e) { /* none */ } } S.own.tel = telSaved = savedTel(); if (h && h.lat) S.home = h.n ? LAND.find(x => x.lat === h.lat) || h : h; else { const o = store.get('darb-home'); if (o && isFinite(o.lat) && isFinite(o.lon)) S.home = { name: String(o.name || t('pinned')), lat: +o.lat, lon: +o.lon }; } }
 S.minute = nowMin(); S.live = true; S.needs = derive(); try { initMap(); } catch (e) { map = null; console.error(e); } language(store.get('darb-lang') ? 1 : 0); applyNeeds(); show('home', true);
-ready = loadIndex().then(() => { buildPlaces(); if (small()) { S.from = LAND[0]; } paintHome(); if (map && S.screen === 'home') { drawBase(); HOME(); } const m = /^#try-(\d)$/.exec(location.hash); if (m) example([2, 5, 4, 1, 3][+m[1]] || 2); else if (location.hash === '#needs') openNeeds(); else if (location.hash === '#tell') $('b-tell').click(); else { const h = /^#help-(\w+)$/.exec(location.hash); if (h && HELP[h[1]] && !S.help[h[1]]) setHelp(h[1], true); } });
+ready = loadIndex().then(() => { buildPlaces(); if (small()) { S.from = LAND[0]; } paintHome(); if (map && S.screen === 'home') { drawBase(); HOME(); } const m = /^#try-(\d)$/.exec(location.hash); if (m) example([2, 5, 4, 1, 3][+m[1]] || 2); else if (location.hash === '#needs') openNeeds(); else if (location.hash === '#tell') $('b-tell').click(); else if (location.hash === '#voice') vOpen(true); else { const h = /^#help-(\w+)$/.exec(location.hash); if (h && HELP[h[1]] && !S.help[h[1]]) setHelp(h[1], true); } });
 if ('serviceWorker' in navigator && /^http/.test(location.protocol) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ });
-window.DARB = { S, P, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
+window.DARB = { S, P, V, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
 }
