@@ -1,0 +1,109 @@
+"""Drives the app in a real browser: python3 -m http.server -d web 8771, then python3 tests/ui.test.py AXE_JS_PATH
+Without internet it uses the bundled neighbourhood."""
+import asyncio,sys,json
+from playwright.async_api import async_playwright
+AXE=open(sys.argv[1]).read();U="http://127.0.0.1:8771/app.html";ok=0
+def T(n,c,x=""):
+    global ok
+    print(("ok   " if c else "FAIL ")+n,x if not c or x else "");ok+=bool(c);bad.append(n) if not c else None
+bad=[]
+async def axe(pg,n):
+    await pg.evaluate(AXE);r=await pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']}).then(r=>r.violations.map(v=>v.id+' '+v.impact+' '+v.nodes.slice(0,3).map(n=>n.target.join(' ')).join(' | ')))")
+    T("axe "+n,not r,str(r) if r else "")
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"]);errs=[]
+    async def new(w=390,h=844,**k):
+        c=await b.new_context(viewport={"width":w,"height":h},**k);g=await c.new_page();g.on("pageerror",lambda e:errs.append(str(e)));await g.goto(U);await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready");await g.evaluate("DARB.S.live=false;DARB.S.month=6;DARB.S.minute=840");await g.wait_for_timeout(200);return g
+    async def ex(g,i): await g.click("#b-ex");await g.click(f"[data-ex='{i}']");await g.wait_for_function("DARB.res");await g.wait_for_timeout(200)
+    async def limits(g,**k):
+        await g.click("#b-needs");
+        for q in("sun","gap","len"):await g.fill("#n-"+q,str(k.get(q,"")))
+        await g.click("#f-needs [type=submit]");await g.wait_for_timeout(150)
+    st="DARB.res.status"
+    # keyboard only, no mouse, no map
+    g=await new();await g.keyboard.press("Tab");await g.keyboard.press("Enter")
+    T("first Tab stop removes the map and moves to the field",await g.evaluate("document.activeElement.id=='q'&&getComputedStyle(document.querySelector('.mapbox')).display=='none'"))
+    await g.keyboard.type("world tr");await g.keyboard.press("ArrowDown");await g.keyboard.press("Enter");await g.wait_for_function("DARB.res");await g.wait_for_timeout(200)
+    T("typing + arrows + Enter reaches a route",await g.evaluate("DARB.S.screen=='route'&&document.activeElement.id=='h-route'"))
+    T("the result is announced in words",await g.evaluate("/DARB: \\d+ min, \\d+ m.*Fastest/.test(document.getElementById('live').textContent)"),await g.inner_text("#live"))
+    T("written steps are open without a map",await g.locator("#steps li").count()>=4)
+    for _ in range(40):
+        await g.keyboard.press("Tab")
+        if await g.evaluate("document.activeElement.dataset.do=='start'"):break
+    await g.keyboard.press("Enter");await g.wait_for_timeout(150);n=0
+    while await g.evaluate("DARB.nav.legs[Math.max(0,DARB.nav.i)].mod!='arrive'") and n<20:
+        await g.focus("#g-next");await g.keyboard.press("Enter");n+=1;await g.wait_for_timeout(40)
+    await g.wait_for_timeout(100);T("whole walk finished by keyboard, no map",n<20,await g.inner_text("#h-go"))
+    # limits through the real form
+    g=await new();await ex(g,1);full=await g.evaluate("DARB.res.darb.len")
+    for k,lo,hi in(("len",300,int(full)+1),("sun",0,30),("gap",10,2000)):
+        await limits(g,**{k:lo});a=await g.evaluate(st+"+DARB.res.nearest.verdict.items.map(x=>x.k)");await limits(g,**{k:hi});c=await g.evaluate(st);T(f"field {k} works alone ({lo} / {hi})",c=="fits" and a!="fits"+k,a+" / "+c)
+    await limits(g,len=100);T("no match hides Start",await g.locator("[data-do=start]").count()==0 and "No matching route" in await g.inner_text("#verdict"))
+    await limits(g);T("clearing limits restores the walk",await g.evaluate(st)=="fits" and await g.locator("[data-do=start]").count()==1)
+    await g.click("#b-needs");await g.fill("#n-sun","abc");await g.click("#f-needs [type=submit]");T("a bad number is refused with a message and focus",await g.evaluate("document.activeElement.id=='n-sun'&&document.getElementById('e-sun').textContent.length>5&&document.getElementById('d-needs').open"));await g.keyboard.press("Escape")
+    await limits(g,sun=4);await g.click("#cards [value=fast]",force=True);await g.wait_for_timeout(100);T("a fastest walk over the limit can be viewed but not started",await g.evaluate("DARB.res.fastest.verdict.status")=="over" and await g.locator("[data-do=start]").count()==0)
+    # Fatima's story
+    g=await new();await ex(g,2);T("Fatima: no match first",await g.evaluate(st)=="none");await g.click("[data-do=cool]");await g.click("[data-do=gap]");T("then: cannot confirm",await g.evaluate(st)=="unknown");await g.click("[data-do=later]");T("then: a later start fits",await g.evaluate(st)=="fits",await g.inner_text("#when-t"));T("her saved limit was not changed",await g.evaluate("DARB.S.needs.gap")==150)
+    # other states
+    g=await new();await g.fill("#q","zzz");await g.keyboard.press("Enter");T("unknown place explains itself",await g.is_visible("#q-msg"));await g.fill("#q","ansari");await g.keyboard.press("Enter");T("start = destination is refused",await g.evaluate("DARB.S.screen=='home'"))
+    await g.fill("#q","qasr");await g.keyboard.press("Enter");await g.wait_for_function("DARB.res");await g.evaluate("DARB.S.minute=660;document.getElementById('r-time').value=660;document.getElementById('r-time').dispatchEvent(new Event('input'))");T("identical routes show one card",await g.locator(".card").count()==1)
+    g=await new();await g.click("#b-tap");await g.wait_for_timeout(200);await g.mouse.click(200,600);await g.wait_for_timeout(600);T("picking on the map plans a walk",await g.evaluate("DARB.S.screen")=="route")
+    g=await new();await g.evaluate("delete window.SpeechRecognition;delete window.webkitSpeechRecognition;window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined");await g.click("#b-mic");T("no microphone: message, and focus in the field",await g.is_visible("#q-msg") and await g.evaluate("document.activeElement.id=='q'"))
+    g=await new();await g.evaluate("window.webkitSpeechRecognition=window.SpeechRecognition=function(){this.start=()=>setTimeout(()=>this.onresult({results:[[{transcript:'take me to world trade center mall'}]]}),50)}");await g.click("#b-mic");await g.wait_for_timeout(200);T("speech is confirmed before it is used",await g.is_visible("#confirm") and await g.evaluate("DARB.S.screen")=="home",await g.inner_text("#confirm-t"));await g.click("#c-yes");T("yes plans the walk",await g.evaluate("DARB.S.screen")=="route")
+    # what each disability option really changes
+    async def on(*ks):
+        g=await new()
+        for k in ks:await g.click(f"#chips [data-help={k}]")
+        return g
+    async def plan(g):await g.fill("#q","world");await g.press("#q","Enter");await g.wait_for_function("DARB.res");await g.wait_for_timeout(200)
+    cls="document.documentElement.classList.contains"
+    g=await on("wheel");await plan(g);T("wheelchair: no stairs, slower, and says ramps are unknown",await g.evaluate("DARB.S.needs.noStairs&&DARB.S.needs.pace=='wheelchair'&&DARB.res.status=='unknown'") and "Ramps" in await g.inner_text("#verdict"))
+    g=await on("cane");await plan(g);T("cane: no stairs, slowest pace, prefers rests",await g.evaluate("DARB.S.needs.noStairs&&DARB.S.needs.pace=='walker'&&DARB.S.needs.soft==200"))
+    g=await on("blind");await plan(g);T("blind: no map, voice, step counts, written steps open",await g.evaluate(cls+"('nomap')&&DARB.S.needs.voice&&!document.getElementById('steps').hidden") and "steps" in await g.inner_text("#steps"));await g.click("[data-do=start]");await g.wait_for_timeout(150);T("blind: the first instruction is announced with a step count",await g.evaluate("/about \\d+ steps/.test(document.getElementById('live').textContent)"),await g.inner_text("#live"))
+    g=await on("low");T("low vision: larger text, high contrast, voice",await g.evaluate(cls+"('big')&&"+cls+"('hc')&&DARB.S.needs.voice&&getComputedStyle(document.documentElement).fontSize=='21px'"))
+    g=await on("colour");await plan(g);T("colour blind: blue and orange, with words on the route",await g.evaluate("getComputedStyle(document.querySelector('.rib .shade')).backgroundColor=='rgb(0, 58, 140)'") and await g.locator(".runlab").count()>0)
+    await g.click('#b-back');await ex(g,1);T("opening an example keeps colour-blind mode on",await g.evaluate("DARB.S.help.colour===true&&getComputedStyle(document.querySelector('.rib .shade')).backgroundColor=='rgb(0, 58, 140)'"));await g.click('#b-back');await ex(g,4);await g.click('#b-back');await ex(g,5);T("the blind example does not stay on for the next one",await g.evaluate("!DARB.S.help.blind&&DARB.S.help.colour&&DARB.S.help.wheel"))
+    g=await on("deaf");await g.wait_for_timeout(1700);await plan(g);await g.click("[data-do=start]");await g.click("#g-next");T("deaf: the screen flashes at a turn, no voice needed",await g.evaluate("document.getElementById('flash').classList.contains('on')&&!DARB.S.needs.voice"))
+    g=await on("simple");await plan(g);T("simple: one card, fewer buttons, no motion",await g.locator(".card").count()==1 and not await g.is_visible("#b-cmp") and await g.evaluate(cls+"('still')"));await g.click("[data-do=both]");T("simple: the fastest walk can still be shown",await g.locator(".card").count()==2)
+    g=await new();await plan(g);a=await g.evaluate("DARB.res.darb.min");g=await on("tired");await plan(g);T("tires easily: slower pace, heat counts more",await g.evaluate("DARB.res.darb.min")>a and await g.evaluate("DARB.S.needs.sens==2"))
+    g=await on("wheel","blind","deaf");T("options combine",await g.evaluate("DARB.S.needs.pace=='wheelchair'&&DARB.S.needs.nomap&&DARB.S.needs.flash&&DARB.S.needs.voice"))
+    for k in("wheel","blind","deaf"):await g.click(f"#chips [data-help={k}]")
+    T("and every option can be undone",await g.evaluate("DARB.S.needs.pace=='adult'&&!DARB.S.needs.nomap&&!DARB.S.needs.voice&&!DARB.S.needs.noStairs&&!"+cls+"('nomap')"))
+    # AI reader, documents, sharing, heat, best time
+    g=await new();await g.click("#b-tell");await g.fill("#tell-q","I walk with a cane and cannot take the heat. Rest every 150 m, no more than 400 metres.");await g.click("#f-tell [type=submit]");T("the AI only suggests until it is confirmed",await g.evaluate("!DARB.S.help.cane"));await g.click("#tell-use");T("confirmed needs and limits are used",await g.evaluate("DARB.S.help.cane&&DARB.S.help.tired&&DARB.S.needs.gap==150&&DARB.S.needs.len==400"))
+    await g.click("#b-tell");await g.fill("#tell-q","take me to the mall");await g.click("#f-tell [type=submit]");T("nothing found is said plainly",await g.locator("#tell-use").count()==0);await g.keyboard.press("Escape")
+    g=await new();await g.click("#b-needs");await g.evaluate("document.querySelectorAll('#d-needs details')[1].open=true");await g.click("#n-doc");await g.click("[data-doc=a-wheelchair]");await g.wait_for_selector("#doc-use",timeout=15000);await g.click("#doc-use");T("a health document fills in needs after approval",await g.evaluate("DARB.S.help.wheel===true"))
+    g=await new();await ex(g,2);T("heat warning in four languages",await g.locator("[data-warn]").count()==3);await g.click("#b-when");await g.click("#b-best");await g.wait_for_selector(".bars",timeout=9000);T("best time chart has every hour",await g.locator(".bars button").count()==14,await g.inner_text("#best p"))
+    await g.click("[data-do=cool]");await g.click("[data-do=gap]");await g.wait_for_selector(".fix [data-do=later]",timeout=9000);await g.click(".fix [data-do=later]");await g.click("[data-do=start]");await g.click("#g-share");T("sharing only prepares a message",("wa.me" in await g.get_attribute("#share-wa","href")) and "World Trade" in await g.input_value("#share-t"),await g.input_value("#share-t"))
+    # look, front page links, city page
+    g=await new();a=await g.evaluate("getComputedStyle(document.body).backgroundColor");await g.click("#b-look");T("dark and light can be switched on the first screen",await g.evaluate("getComputedStyle(document.body).backgroundColor")!=a and await g.inner_text("#b-look")=="Light mode")
+    g=await b.new_page();await g.goto(U+"#help-colour");await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready");T("a front page card opens the app with its option on",await g.evaluate("DARB.S.help.colour===true"))
+    await g.goto(U.replace("app.html","city.html"));await g.wait_for_timeout(300);await axe(g,"city page shade");x=await g.inner_text("#big");await g.click(".tabs label:nth-of-type(2)");T("city page switches between shade and seats","24%" in x and "836 m" in await g.inner_text("#big"),await g.inner_text("#big"));await axe(g,"city page seats")
+    # GPS
+    c=await b.new_context(viewport={"width":390,"height":844},geolocation={"latitude":24.48510,"longitude":54.35619,"accuracy":8},permissions=["geolocation"]);g=await c.new_page();g.on("pageerror",lambda e:errs.append(str(e)));await g.goto(U);await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready");await ex(g,1);pts=await g.evaluate("(()=>{const m=DARB.res.darb.r.pts,pj=DARB.ctx.pj;return m.map(p=>pj.inv(p[0],p[1]))})()")
+    await g.evaluate("document.querySelector('[data-do=start]').click()");await g.evaluate("document.getElementById('g-gps').click()");await g.wait_for_timeout(500);T("GPS mode shows its accuracy",await g.evaluate("DARB.nav.mode")=="gps",await g.inner_text("#g-mode"))
+    for q in pts[::2]+[pts[-1]]:await c.set_geolocation({"latitude":q[0],"longitude":q[1],"accuracy":8});await g.wait_for_timeout(45)
+    await g.wait_for_timeout(300);T("following the route by GPS reaches the end","arrived" in (await g.inner_text("#h-go")).lower(),await g.inner_text("#h-go"))
+    await g.click("#g-exit");await g.evaluate("document.querySelector('[data-do=start]').click()");await c.set_geolocation({"latitude":pts[0][0],"longitude":pts[0][1],"accuracy":8});await g.evaluate("document.getElementById('g-gps').click()");await g.wait_for_timeout(300);n0=await g.evaluate("DARB.S.from.me||0")
+    for i in range(5):await c.set_geolocation({"latitude":24.4843+i*1e-5,"longitude":54.3561,"accuracy":8});await g.wait_for_timeout(120)
+    T("leaving the route finds a new one",not n0 and await g.evaluate("DARB.S.from.me")==1 and await g.evaluate("!!DARB.nav&&DARB.nav.mode=='gps'"))
+    # accessibility + reflow in every state
+    for nm,kw in(("light",{}),("dark",{"color_scheme":"dark"})):
+        g=await new(**kw);await axe(g,nm+" home");await ex(g,1);await axe(g,nm+" route");await g.click("#b-cmp");await axe(g,nm+" compare");await g.keyboard.press("Escape");await g.click("#b-needs");await g.evaluate("document.querySelector('#d-needs details').open=true");await axe(g,nm+" needs");await g.keyboard.press("Escape");await g.click("[data-do=start]");await axe(g,nm+" walk");await g.click("#g-help");await axe(g,nm+" help");await g.keyboard.press("Escape");await g.click("#g-exit");await g.click("#b-back");await ex(g,2);await axe(g,nm+" no match")
+    g=await new();await g.click("#b-lang");await ex(g,2);T("Arabic is right to left",await g.evaluate("document.documentElement.dir=='rtl'"));await axe(g,"Arabic no match");left=await g.evaluate("[...document.querySelectorAll('[data-t]')].filter(e=>!WORDS[e.dataset.t]).map(e=>e.dataset.t)");T("every label has both languages",not left,str(left) if left else "")
+    for w,h,big in((320,640,False),(320,640,True),(640,400,True),(1280,800,True)):
+        g=await new(w,h)
+        if big:await g.click("#chips [data-help=low]")
+        r=[]
+        for step in(None,"route","go"):
+            if step=="route":
+                await ex(g,2);await g.click("#b-needs");await g.evaluate(f"document.getElementById('n-big').checked={str(big).lower()}");await g.click("#f-needs [type=submit]");await g.click("[data-do=cool]");await g.click("[data-do=gap]")
+            if step=="go":await g.click("[data-do=start]")
+            await g.wait_for_timeout(120)
+            if big:assert await g.evaluate("document.documentElement.classList.contains('big')")
+            r.append(await g.evaluate("[document.documentElement.scrollWidth-innerWidth,[...document.querySelectorAll('#panel *,.bar *')].filter(e=>e.offsetParent&&!e.closest('svg')&&((e.getBoundingClientRect().right>innerWidth+1||(e.matches('button,a')&&e.scrollWidth>e.clientWidth+2))||e.getBoundingClientRect().left<-1)).length]"))
+        T(f"no sideways scrolling at {w}x{h}{' large text' if big else ''}",all(x[0]<=0 and x[1]==0 for x in r),str(r) if any(x[0]>0 or x[1] for x in r) else "")
+    g=await new();await ex(g,1);small=await g.evaluate("[...document.querySelectorAll('button,a,input,select,label.card')].filter(e=>e.offsetParent&&!e.closest('.leaflet-control-attribution')&&!e.closest('.card')).map(e=>[e.id||e.textContent.trim().slice(0,20),Math.round(e.getBoundingClientRect().height)]).filter(x=>x[1]<44)");T("targets are at least 44 px high",not small,str(small) if small else "")
+    T("no script errors",not errs,str(errs[:3]) if errs else "");print(ok,"passed,",len(bad),"failed",bad);await b.close()
+asyncio.run(main())
