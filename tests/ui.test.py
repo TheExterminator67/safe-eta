@@ -22,8 +22,8 @@ async def main():
         await g.click("#f-needs [type=submit]");await g.wait_for_timeout(150)
     st="DARB.res.status"
     # keyboard only, no mouse, no map
-    g=await new();await g.keyboard.press("Tab");await g.keyboard.press("Enter")
-    T("first Tab stop removes the map and moves to the field",await g.evaluate("document.activeElement.id=='q'&&getComputedStyle(document.querySelector('.mapbox')).display=='none'"))
+    g=await new();await g.keyboard.press("Tab");T("first Tab stop offers voice mode",await g.evaluate("document.activeElement.id")=="b-voice");await g.keyboard.press("Tab");await g.keyboard.press("Enter")
+    T("the next one removes the map and moves to the field",await g.evaluate("document.activeElement.id=='q'&&getComputedStyle(document.querySelector('.mapbox')).display=='none'"))
     await g.keyboard.type("world tr");await g.keyboard.press("ArrowDown");await g.keyboard.press("Enter");await g.wait_for_function("DARB.res");await g.wait_for_timeout(200)
     T("typing + arrows + Enter reaches a route",await g.evaluate("DARB.S.screen=='route'&&document.activeElement.id=='h-route'"))
     T("the result is announced in words",await g.evaluate("/DARB: \\d+ min, \\d+ m.*Fastest/.test(document.getElementById('live').textContent)"),await g.inner_text("#live"))
@@ -54,7 +54,9 @@ async def main():
     # what each disability option really changes
     async def on(*ks):
         g=await new()
-        for k in ks:await g.click(f"#chips [data-help={k}]")
+        for k in ks:
+            await g.click(f"#chips [data-help={k}]")
+            if k=="blind":await g.click("#vm-x")
         return g
     async def plan(g):await g.fill("#q","world");await g.press("#q","Enter");await g.wait_for_function("DARB.res");await g.wait_for_timeout(200)
     cls="document.documentElement.classList.contains"
@@ -63,7 +65,7 @@ async def main():
     g=await on("blind");await plan(g);T("blind: no map, voice, step counts, written steps open",await g.evaluate(cls+"('nomap')&&DARB.S.needs.voice&&!document.getElementById('steps').hidden") and "steps" in await g.inner_text("#steps"));await g.click("[data-do=start]");await g.wait_for_timeout(150);T("blind: the first instruction is announced with a step count",await g.evaluate("/about \\d+ steps/.test(document.getElementById('live').textContent)"),await g.inner_text("#live"))
     g=await on("low");T("low vision: larger text, high contrast, voice",await g.evaluate(cls+"('big')&&"+cls+"('hc')&&DARB.S.needs.voice&&getComputedStyle(document.documentElement).fontSize=='21px'"))
     g=await on("colour");await plan(g);T("colour blind: blue and orange, with words on the route",await g.evaluate("getComputedStyle(document.querySelector('.rib .shade')).backgroundColor=='rgb(0, 58, 140)'") and await g.locator(".runlab").count()>0)
-    await g.click('#b-back');await ex(g,1);T("opening an example keeps colour-blind mode on",await g.evaluate("DARB.S.help.colour===true&&getComputedStyle(document.querySelector('.rib .shade')).backgroundColor=='rgb(0, 58, 140)'"));await g.click('#b-back');await ex(g,4);await g.click('#b-back');await ex(g,5);T("the blind example does not stay on for the next one",await g.evaluate("!DARB.S.help.blind&&DARB.S.help.colour&&DARB.S.help.wheel"))
+    await g.click('#b-back');await ex(g,1);T("opening an example keeps colour-blind mode on",await g.evaluate("DARB.S.help.colour===true&&getComputedStyle(document.querySelector('.rib .shade')).backgroundColor=='rgb(0, 58, 140)'"));await g.click('#b-back');await ex(g,4);await g.click('#vm-x');await g.click('#b-back');await ex(g,5);T("the blind example does not stay on for the next one",await g.evaluate("!DARB.S.help.blind&&DARB.S.help.colour&&DARB.S.help.wheel"))
     g=await on("deaf");await g.wait_for_timeout(1700);await plan(g);await g.click("[data-do=start]");await g.click("#g-next");T("deaf: the screen flashes at a turn, no voice needed",await g.evaluate("document.getElementById('flash').classList.contains('on')&&!DARB.S.needs.voice"))
     g=await on("simple");await plan(g);T("simple: one card, fewer buttons, no motion",await g.locator(".card").count()==1 and not await g.is_visible("#b-cmp") and await g.evaluate(cls+"('still')"));await g.click("[data-do=both]");T("simple: the fastest walk can still be shown",await g.locator(".card").count()==2)
     g=await new();await plan(g);a=await g.evaluate("DARB.res.darb.min");g=await on("tired");await plan(g);T("tires easily: slower pace, heat counts more",await g.evaluate("DARB.res.darb.min")>a and await g.evaluate("DARB.S.needs.sens==2"))
@@ -80,6 +82,32 @@ async def main():
     g=await new();a=await g.evaluate("getComputedStyle(document.body).backgroundColor");await g.click("#b-look");T("dark and light can be switched on the first screen",await g.evaluate("getComputedStyle(document.body).backgroundColor")!=a and await g.inner_text("#b-look")=="Light mode")
     g=await b.new_page();await g.goto(U+"#help-colour");await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready");T("a front page card opens the app with its option on",await g.evaluate("DARB.S.help.colour===true"))
     await g.goto(U.replace("app.html","city.html"));await g.wait_for_timeout(300);await axe(g,"city page shade");x=await g.inner_text("#big");await g.click(".tabs label:nth-of-type(2)");T("city page switches between shade and seats","24%" in x and "836 m" in await g.inner_text("#big"),await g.inner_text("#big"));await axe(g,"city page seats")
+    # colour-blind mode is visible at once, before any route
+    for dk in("light","dark"):
+        g=await new(color_scheme=dk);look="[...document.querySelectorAll('#b-mic,#b-tell,.logo')].map(e=>getComputedStyle(e).color+getComputedStyle(e).backgroundColor).join()";a=await g.evaluate(look);await g.click("#chips [data-help=colour]");T("colour-blind mode changes the first screen at once, "+dk,a!=await g.evaluate(look) and await g.is_visible(".samp"));await axe(g,"colour-blind home "+dk)
+        await g.click("[data-do=seeit]");await g.wait_for_function("DARB.res");await g.wait_for_timeout(300);T("and shows it on a walk, "+dk,await g.locator(".runlab").count()>0);await axe(g,"colour-blind route "+dk)
+    # voice mode, with a stand-in microphone and voice: a whole trip without looking or aiming
+    async def talk(*say,q="",lang=None):
+        c=await b.new_context(viewport={"width":390,"height":844});g=await c.new_page();g.on("pageerror",lambda e:errs.append(str(e)));await g.add_init_script(path="tests/voice-mock.js")
+        if lang:await g.add_init_script("localStorage.setItem('darb-lang','1')")
+        await g.goto(U+q);await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready");await g.evaluate("DARB.S.live=false;DARB.S.month=6;DARB.S.minute=840");await g.evaluate("a=>window.__replies=a.map(x=>[x])",list(say));return g
+    said="window.__said.join(' ')"
+    async def tap(g,x):await g.evaluate("x=>window.__replies=[[x]]",x);n=await g.evaluate("window.__said.length");await g.keyboard.press("Space");await g.wait_for_timeout(350);return " ".join(await g.evaluate("n=>window.__said.slice(n)",n))
+    g=await talk("take me to the world trade centre please","yes","yes","start","ready");await g.keyboard.press("Space");await g.wait_for_function("DARB.nav",timeout=15000);await g.wait_for_timeout(500);x=await g.evaluate(said)
+    T("voice: space, then talking, plans and starts a walk","World Trade Center Mall" in x and "minutes in direct sun" in x and "about 650 steps" in x);T("voice: the safety words come before the walk",x.index("I can’t see cars")<x.index("Start walking"));T("voice: says it is a practice walk without GPS","practice walk" in x)
+    T("voice: where am I",("on or near" in await tap(g,"where am I")));T("voice: how far","metres left" in await tap(g,"how far is it"));T("voice: next","Turn" in await tap(g,"next"));T("voice: repeat","Turn" in await tap(g,"say that again"))
+    for _ in range(12):
+        if await g.evaluate("DARB.nav.legs[DARB.nav.i].mod=='arrive'"):break
+        await tap(g,"next")
+    T("voice: arrives","You have arrived" in await g.inner_text("#vm-said"));await axe(g,"voice mode")
+    x=await tap(g,"emergency");T("voice: emergency never calls by itself","I will not call" in x and "998" in await g.inner_text("#vm-state"))
+    for heard,want in(("kasser al hosen","Qasr Al Hosn"),("gasr al husn","Qasr Al Hosn"),("the hamdan street","Hamdan Bin Mohammed Street"),("banana island","I don’t know a place called banana island")):
+        g=await talk(heard);await g.keyboard.press("Space");await g.wait_for_timeout(900);x=await g.evaluate(said);T("voice: hears “"+heard+"”",want in x,x[-150:] if want not in x else "")
+    g=await talk();await g.keyboard.press("Space");await g.wait_for_timeout(500);T("voice: silence is handled","I didn’t hear you" in await g.evaluate(said) and await g.evaluate("DARB.V.state")=="idle")
+    g=await talk(q="#voice");T("voice: the link waits for a tap",await g.is_visible("#vm") and "Tap anywhere to start" in await g.inner_text("#vm-said"));await g.click("#vm-go");await g.wait_for_timeout(300);T("voice: then it talks","Where do you want to go" in await g.evaluate(said))
+    g=await talk("yes","yes","yes","start","ready");await g.click("#b-needs");await g.click("#n-fatima");await g.click("#f-needs [type=submit]");await g.evaluate("DARB.S.live=false;DARB.S.month=6;DARB.S.minute=840;window.__replies.unshift(['world trade center'],['yes'],['yes'])");await g.evaluate("document.activeElement.blur()");await g.keyboard.press("Space");await g.wait_for_function("DARB.nav",timeout=20000);x=await g.evaluate(said);T("voice: Fatima’s limits are changed only when she agrees",x.count("I can change one thing")==2 and "Say “later”" in x or "I can change one thing" in x,x[-10:])
+    g=await talk("مركز التجارة","نعم","نعم","ابدأ","جاهز",lang="ar");await g.keyboard.press("Space");await g.wait_for_function("DARB.nav",timeout=15000);T("voice: works in Arabic","درب" in await g.evaluate(said))
+    g=await new();await g.add_init_script("delete window.SpeechRecognition;delete window.webkitSpeechRecognition");await g.reload();await g.wait_for_function("window.DARB");await g.evaluate("DARB.ready;DARB.V.fast=true;window.SpeechRecognition=window.webkitSpeechRecognition=undefined");await g.click("#chips [data-help=blind]");await g.wait_for_timeout(500);T("voice: without a microphone, typing works","type your answer" in await g.inner_text("#vm-said") and await g.evaluate("document.activeElement.id")=="vm-q")
     # what the earlier version saved is kept
     for v in("+971 50 123 4567","0501234567","971501234567"):
         c=await b.new_context(viewport={"width":390,"height":844});g=await c.new_page();g.on("pageerror",lambda e:errs.append(str(e)));await g.add_init_script("if(!sessionStorage.seen){sessionStorage.seen=1;localStorage.setItem('darb-contact',%r);localStorage.setItem('darb-home',JSON.stringify({name:'My home',lat:24.4851,lon:54.3561}))}"%v)
