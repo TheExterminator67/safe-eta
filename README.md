@@ -1,42 +1,41 @@
-# Darb
+# Darb (درب)
 
-A walking planner for Abu Dhabi. Navigation optimises time and ignores the body, so the shortest walk can be the one in full sun. Darb follows the sun, the shadows of buildings, trees and covered walkways, and the places to rest, then picks a slightly longer route that fits the person walking (older adult, reduced mobility, child, adult).
+The shortest walk is not always the safe one. Darb finds the walk in Abu Dhabi with more shade, places to rest and no stairs, for People of Determination and anyone who feels the heat first.
 
 **Website:** https://theexterminator67.github.io/safe-eta/
 
 ## How it works
 
-The whole app runs in the browser. It asks public services directly:
+1. **Reads the city.** Streets, footpaths, crossings, buildings, trees and rest places from OpenStreetMap.
+2. **Casts the shadows.** The sun's position for that place, day and hour (NOAA formula), and the shadow of every building.
+3. **Weighs the walk for the person.** Darb's own route finder (`web/streets.js`) builds a walking graph and trades a little distance for a lot of shade, using the person's pace, rests, stairs and sensitivity to heat.
 
-| What | Source |
-|---|---|
-| Map | OpenStreetMap tiles, Leaflet |
-| Walking routes | routing.openstreetmap.de (foot profile) |
-| Buildings, trees, benches, shelters | OpenStreetMap via the Overpass API |
-| Weather | Open-Meteo (or a typical monthly profile) |
-| Sun position | NOAA algorithm, computed in the browser |
-| Place search | Nominatim, plus a short list of landmarks |
+Everything runs in the browser. There is no server and no account, and nothing about the person is uploaded.
 
-If the live services cannot be reached, the **Demo district** example works with no internet (invented buildings, real sun). Walks you have planned once are saved in the browser, so they reload offline.
+## Does it work?
 
-## Run it locally (optional)
-
-Needs Python 3.8 or newer. Windows: `run.bat`. Mac: `run.command`. Linux: `./run.sh`. Or `python3 server.py`, then open http://127.0.0.1:8765.
-
-## Before the pitch
-
-1. On the laptop you will present from, open the site while online and click each example once.
-2. Check the chip at the top right says "Live map data".
-3. Record a backup video of the demo.
+600 simulated walks: 200 real trips in central Abu Dhabi, in July, at 10 am, 2 pm and 4 pm, for someone who walks slowly. The results and the full table are on the website (`data/real-walks.json`, `data/real-walks.csv`) and are made by `tools/real-walks.js`. These are simulations on the real map, not tests with people.
 
 ## What is real and what is not
 
-- Real: routes, buildings, trees, benches, weather, sun position.
-- Estimated: the strain score. Its weights (heat 0.35, sun 0.35, gap between rest places 0.15, duration 0.15), the walking paces and the sun's added heat are placeholders.
-- OpenStreetMap often has no building height (12 m is assumed) and rarely records steps, so live routes cannot promise step-free. The app shows how much data it found.
-- The Arabic, Urdu and Hindi messages are drafts for a native speaker to check.
-- The Evidence page test bench runs on an invented district.
+- **Real:** streets, buildings, trees, rest places, weather.
+- **Calculated:** the sun's position and the shade on each part of a route.
+- **Estimated:** building heights missing from the map (12 m is assumed), walking speeds, and the heat strain score. Its weights (heat 0.35, sun 0.35, gap between rests 0.15, duration 0.15) are placeholders.
+- **Not yet:** kerbs, ramps and some stairs are not mapped, so Darb avoids every staircase on the map but cannot promise a step-free walk.
+- The Arabic, Urdu and Hindi messages need a check by native speakers. The sample health documents are fictional.
 
 ## Files
 
-`web/` is the app (`index.html`, `style.css`, `app.js`, `logic.js`, `walk.js`, `vendor/leaflet`). `server.py` is a tiny static server. `.github/workflows/pages.yml` publishes `web/` to GitHub Pages on every push to `main`.
+| File | What it does |
+|---|---|
+| `web/index.html`, `landing.css`, `landing.js` | Front page |
+| `web/app.html`, `style.css`, `app.js` | The app |
+| `web/streets.js` | Route finder and map reader |
+| `web/walk.js`, `web/logic.js` | Sun, shadows, heat |
+| `web/sw.js` | Works without internet |
+| `tools/build-data.js` | Saves the walking map of central Abu Dhabi during publishing |
+| `tools/real-walks.js` | Makes the 600-walk dataset |
+
+Every push to `main` publishes `web/` through `.github/workflows/pages.yml`. To run it locally: `python3 server.py`, then open http://127.0.0.1:8765.
+
+Map data © OpenStreetMap contributors (ODbL). Fonts: Alexandria and Atkinson Hyperlegible (SIL OFL). Maps: Leaflet.
