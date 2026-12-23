@@ -7,13 +7,13 @@
 <meta name="claude:search" content="DARB is a walking planner for Abu Dhabi. A person says what helps them, such as wheelchair, blind, low vision, colour blind, deaf or tires easily, types a destination, and compares a shaded walk with the fastest one. It sets limits for sun, rest stops and length, gives spoken or written steps, and works on a map or in text only, in English and Arabic.">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="planner.css?v=52">
+<link rel="stylesheet" href="planner.css?v=53">
 </head>
 <body data-screen="home">
 <button type="button" class="skip" id="b-voice" data-t="bVoice"></button><a class="skip" href="#panel" id="skip-map"><span data-t="skip"></span></a>
 <div id="live" class="sr" role="status" aria-live="polite"></div><div id="flash" aria-hidden="true"></div>
 <div id="vm" role="dialog" aria-modal="true" aria-labelledby="vm-t" data-state="idle" hidden><h2 id="vm-t" class="sr" data-t="vTitle"></h2>
-  <button type="button" id="vm-go"><span class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><b id="vm-state"></b><span id="vm-said"></span><small id="vm-you"></small></button>
+  <button type="button" id="vm-go"><span class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><b id="vm-state"></b><span id="vm-said"></span><small id="vm-you"></small></button><div id="vm-ai" class="ai" aria-hidden="true" hidden></div>
   <form id="vm-f" autocomplete="off"><label for="vm-q" data-t="vType"></label><input id="vm-q" type="text" enterkeyhint="send"><button type="submit" class="second" data-t="vSend"></button><button type="button" class="second" id="vm-x" data-t="vLeave"></button></form></div>
 
 <header class="bar">
@@ -35,6 +35,7 @@
       </div>
       <ul id="list" role="listbox" hidden></ul>
       <p id="q-msg" class="msg" hidden></p>
+      <div id="ai-said" class="ai" hidden></div>
       <div id="confirm" class="confirm" role="group" aria-labelledby="confirm-t" hidden><p id="confirm-t"></p><button type="button" class="main" id="c-yes" data-t="yes"></button> <button type="button" class="second" id="c-no" data-t="no"></button></div>
     </form>
     <p class="from"><span data-t="startAt"></span> <b id="from-name"></b> <button type="button" class="link" id="b-from" data-t="change"></button> <button type="button" class="link" id="b-gps" data-t="myLoc"></button></p>
@@ -116,21 +117,25 @@
 <!-- TELL DARB: free text or speech, read by a small model on this device -->
 <dialog id="d-tell" aria-labelledby="t-tell"><h2 id="t-tell" data-t="tell"></h2><p class="hint" data-t="tellP"></p>
   <form id="f-tell"><label class="sr" for="tell-q" data-t="tell"></label><textarea id="tell-q" rows="3"></textarea><div class="foot"><button type="submit" class="main" data-t="tellGo"></button><button type="button" class="second" id="tell-mic"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span data-t="speak"></span></button></div></form>
-  <p id="tell-msg" class="msg" hidden></p><div id="tell-out" aria-live="polite"></div><details><summary data-t="howAI"></summary><p class="hint" id="ai-how"></p></details><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
+  <p id="tell-msg" class="msg" hidden></p><div id="tell-out" aria-live="polite"></div><details><summary data-t="howAI"></summary><p class="hint" id="ai-how"></p><p class="hint" id="ai-how2"></p></details><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
 <dialog id="d-doc" aria-labelledby="t-doc"><h2 id="t-doc" data-t="useDoc"></h2><p class="hint" data-t="docP"></p><label class="second filebtn"><span data-t="docPick"></span><input type="file" id="doc-file" accept=".pdf,.txt,.md,.json"></label><p class="hint" data-t="docTry"></p><div class="quick" id="doc-ex"></div><div id="doc-out" aria-live="polite"></div><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
 <dialog id="d-share" aria-labelledby="t-share"><h2 id="t-share" data-t="share"></h2><p class="hint" data-t="shareP"></p><label for="share-t" class="sr" data-t="share"></label><textarea id="share-t" rows="4"></textarea><label id="share-l"><input type="checkbox" id="share-loc"><span data-t="shareLoc"></span></label><div class="foot"><a class="main" id="share-wa" target="_blank" rel="noopener">WhatsApp</a><a class="second" id="share-sms">SMS</a><button type="button" class="second" id="share-copy" data-t="copy"></button><button type="button" class="link" data-close data-t="close"></button></div><p id="share-m" class="msg" role="status"></p></dialog>
 
-<script src="config.js?v=52"></script>
+<script src="config.js?v=53"></script>
 <script src="vendor/leaflet.js"></script>
-<script src="logic.js?v=52"></script>
-<script src="walk.js?v=52"></script>
-<script src="streets.js?v=52"></script>
-<script src="health.js?v=52"></script>
-<script src="plan.js?v=52"></script>
-<script src="needs-model.js?v=52"></script>
-<script src="needs.js?v=52"></script>
-<script src="crop.js?v=52"></script><script src="names.js?v=52"></script>
-<script src="words.js?v=52"></script>
-<script src="planner.js?v=52"></script>
+<script src="logic.js?v=53"></script>
+<script src="walk.js?v=53"></script>
+<script src="streets.js?v=53"></script>
+<script src="health.js?v=53"></script>
+<script src="plan.js?v=53"></script>
+<script src="needs-model.js?v=53"></script>
+<script src="needs.js?v=53"></script>
+<script src="crop.js?v=53"></script><script src="names.js?v=53"></script><script src="places.js?v=53"></script>
+<script src="find.js?v=53"></script>
+<script src="listen-model.js?v=53"></script>
+<script src="understand.js?v=53"></script>
+<script src="ear.js?v=53"></script>
+<script src="words.js?v=53"></script>
+<script src="planner.js?v=53"></script>
 </body>
 </html>

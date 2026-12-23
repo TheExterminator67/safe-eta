@@ -37,7 +37,7 @@ const ICON = { fits: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 13
 const store = { get(k, s) { try { return JSON.parse((s ? sessionStorage : localStorage).getItem(k) || 'null'); } catch (e) { return null; } }, put(k, v, s) { try { (s ? sessionStorage : localStorage).setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
 
 // ---------- voice, vibration, flash, status ----------
-const V = { on: false, state: 'idle', then: null, hook: null, last: '', n: 0, rec: null, em: 0 };   // voice mode, see below
+const V = { on: false, state: 'idle', then: null, hook: null, last: '', n: 0, ear: null, em: 0, d: {}, ai: null, want: '' };   // voice mode, see below
 const VL = { en: 'en-GB', ar: 'ar-AE', ur: 'ur-PK', hi: 'hi-IN' };
 function utter(s, lang) { const u = new SpeechSynthesisUtterance(s), w = lang || (S.lang ? 'ar' : 'en'); u.lang = VL[w]; u.rate = S.needs.one ? .85 : .95; const v = speechSynthesis.getVoices().find(x => x.lang.replace('_', '-') === VL[w]) || speechSynthesis.getVoices().find(x => x.lang.startsWith(w)); if (v) u.voice = v; return u; }
 function say(s, force, lang) { if (V.on) { if (V.hook) V.hook(s); return true; } if (!force && !S.needs.voice) return true; if (!('speechSynthesis' in window)) return false; try { speechSynthesis.cancel(); speechSynthesis.speak(utter(s, lang)); return true; } catch (e) { return false; } }
@@ -285,14 +285,31 @@ function moveMe() { if (!map || !L0.me || !nav) return; const p = ll(nav.pos || 
 
 // ---------- choosing places ----------
 let PLACES = LAND, shown = [], act = -1, remote = null;
-const AKA = { 'Zayed The First Street': 'Electra Street', 'Sheikh Rashid Bin Saeed Street': 'Airport Road', 'Sultan Bin Zayed The First Street': 'Muroor Road', "Hazza' Bin Zayed The First Street": 'Defence Road', 'Sheikha Fatima bint Mubarak Street': 'Najda Street', 'Sheikh Zayed Bin Sultan Street': 'Salam Street' };   // the everyday names
-function buildPlaces() { if (!small()) { PLACES = LAND.concat((window.DARB_STREETS || '').split(';').filter(Boolean).map(s => { const a = s.split('|'), k = AKA[a[0]]; return { name: a[0] + (k ? ` (${k})` : ''), lat: 24 + a[1] / 1e5, lon: 54 + a[2] / 1e5, st: 1 }; })); return; } const by = {}; CROP.ways.forEach(w => { if (!w.n) return; w.p.forEach(p => { if (p[0] > BOX[0] + .0004 && p[0] < BOX[2] - .0004 && p[1] > BOX[1] + .0005 && p[1] < BOX[3] - .0004) (by[w.n] = by[w.n] || []).push(p); }); }); PLACES = LAND.slice(0, 3).concat(Object.keys(by).sort().map(n => { const l = by[n], p = l[l.length >> 1]; return { name: n, lat: p[0], lon: p[1], st: 1 }; })); }
+const HINTS = 'Al Wahda Mall|Marina Mall|Qasr Al Hosn|Qasr Al Watan|Emirates Palace|Sheikh Zayed Grand Mosque|Abu Dhabi Mall|Khalidiyah Mall|Mushrif Mall|Umm Al Emarat Park|Khalifa Park|Al Maryah Island|Al Reem Island|Saadiyat Island|Yas Island|Yas Mall|Etihad Towers|Corniche|Corniche Beach|Al Zahiyah|Al Khalidiyah|Al Bateen|Al Danah|Al Manhal|Madinat Zayed|World Trade Center|The Galleria|Louvre Abu Dhabi|Cleveland Clinic|Sheikh Khalifa Medical City|Heritage Village|Zayed Port|Reem Mall|Hamdan Street|Electra Street|Zayed University|Khalifa University|Zayed Sports City|Masdar City|Al Nahyan|Al Karamah|Al Mushrif|Founders Memorial|ADNEC|Airport Road|Muroor Road';   // names Chrome's recogniser is told to expect
+const AKA = { 'Zayed The First Street': 'Electra Street', 'Sheikh Rashid Bin Saeed Street': 'Airport Road', 'Sultan Bin Zayed The First Street': 'Muroor Road', "Hazza' Bin Zayed The First Street": 'Defence Road', 'Sheikha Fatima bint Mubarak Street': 'Najda Street', 'Sheikh Zayed Bin Sultan Street': 'Salam Street', 'Hamdan Bin Mohammed Street': 'Hamdan Street' };   // the everyday names
+function buildPlaces() {
+  const F = window.DarbFind, all = F ? F.unpack(window.DARB_PLACES) : [], land = LAND.map((p, i) => Object.assign(p, { id: 'l' + i, top: /Ansari|NMC|Lake Park|Mosque near/.test(p.n[0]) ? 0 : 1 }));
+  if (!small()) PLACES = land.concat(all, (window.DARB_STREETS || '').split(';').filter(Boolean).map((s, i) => { const a = s.split('|'), k = AKA[a[0]]; return { name: a[0] + (k ? ` (${k})` : ''), alt: k ? [a[0], k] : [], lat: 24 + a[1] / 1e5, lon: 54 + a[2] / 1e5, st: 1, id: 's' + i }; }));
+  else {
+    const ok = p => p[0] > BOX[0] + .0004 && p[0] < BOX[2] - .0004 && p[1] > BOX[1] + .0005 && p[1] < BOX[3] - .0004, by = {}; CROP.ways.forEach(w => { if (!w.n) return; w.p.forEach(p => { if (ok(p)) (by[w.n] = by[w.n] || []).push(p); }); });
+    PLACES = land.slice(0, 3).concat(all.filter(p => ok([p.lat, p.lon])), Object.keys(by).sort().map((n, i) => { const l = by[n], p = l[l.length >> 1]; return { name: n, lat: p[0], lon: p[1], st: 1, id: 's' + i }; }));
+  }
+  if (F) {   // our own pins win over the same place in the map data, and learn its other names
+    const key = p => F.sound(F.norm(placeN(p)[0]).replace(/abu dhabi|the|[^a-z0-9]/g, '')); land.forEach(p => { if (!PLACES.includes(p)) return; const k = key(p); PLACES = PLACES.filter(q => { if (q === p || q.id[0] !== 'o' || far(p, q) > 500 || F.like(k, key(q)) < .8) return true; if (q.k === 'Q') return true; p.alt = (p.alt || []).concat(q.n, q.alt); p.k = p.k || q.k; return false; }); });
+    F.build(PLACES);
+  }
+}
 const norm = s => s.toLowerCase().replace(/[’'`.,!?()]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/centre/g, 'center').trim();
-function search(q) { const w = norm(q).split(/\s+/).filter(Boolean); return PLACES.filter(p => { const s = norm((p.n || [p.name]).join(' ')); return w.every(x => s.includes(x)); }).filter(p => S.mode !== 'to' || p !== S.from).map((p, i) => [p, (norm((p.n || [p.name])[S.lang] || p.name || p.n[0]).startsWith(w[0] || '') ? 0 : 1000) + i]).sort((a, b) => a[1] - b[1]).map(a => a[0]); }
+const nearMe = () => S.from || { lat: 24.4838, lon: 54.3542 }, placeN = p => p.n || [p.name];
+function search(q) {   // names that contain the words first, then names that sound like them
+  const w = norm(q).split(/\s+/).filter(Boolean), at = nearMe(), ok = p => S.mode !== 'to' || p !== S.from; if (!w.length) return PLACES.filter(p => p.top && ok(p)).slice(0, 8);
+  const l = PLACES.filter(p => { const s = norm(placeN(p).concat(p.alt || []).join(' ')); return w.every(x => s.includes(x)); }).filter(ok).map((p, i) => { const n = norm(placeN(p)[S.lang] || placeN(p)[0]); return [p, (p.top ? 0 : 400) + (n === w.join(' ') ? -300 : n.startsWith(w[0]) ? 0 : 500) + (p.k && 'QJIX'.includes(p.k) ? 350 : 0) + Math.min(300, far(at, p) / 40) + i / 1e4]; }).sort((a, b) => a[1] - b[1]).map(a => a[0]);
+  if (l.length < 4 && q.trim().length > 2 && window.DarbFind) DarbFind.find(q, { near: at, max: 5 }).forEach(x => { if (x.s >= .74 && !l.includes(x.p) && ok(x.p)) l.push(x.p); }); return l;
+}
 function suggest(open) {
   clearTimeout(suggest.t);   // an old "places found" message must not talk over what comes next
   const q = $('q').value.trim(); shown = open === false ? [] : remote && remote.q === q ? remote.l : search(q).slice(0, q ? 6 : 5).concat(q.length > 2 && !small() ? [{ all: q }] : []); act = -1;
-  $('list').innerHTML = shown.map((p, i) => `<li role="option" id="o${i}" aria-selected="false" data-i="${i}"><span>${p.all ? esc(t('searchAll', { x: p.all })) : esc(nm(p))}</span><small>${p.all ? '' : t(p.st ? 'street' : p.far ? 'mapPlace' : 'landmark')}</small></li>`).join(''); $('list').hidden = !shown.length; $('q').setAttribute('aria-expanded', !!shown.length); $('q').removeAttribute('aria-activedescendant');
+  $('list').innerHTML = shown.map((p, i) => `<li role="option" id="o${i}" aria-selected="false" data-i="${i}"><span>${p.all ? esc(t('searchAll', { x: p.all })) : esc(nm(p))}</span><small>${p.all ? '' : t(p.st ? 'street' : p.far ? 'mapPlace' : p.k && WORDS['k_' + p.k] ? 'k_' + p.k : 'landmark')}</small></li>`).join(''); $('list').hidden = !shown.length; $('q').setAttribute('aria-expanded', !!shown.length); $('q').removeAttribute('aria-activedescendant');
   if (open !== false && q) { clearTimeout(suggest.t); suggest.t = setTimeout(() => { $('live').textContent = shown.length ? t('found', { n: shown.filter(p => !p.all).length }) : t('noPlace'); }, 500); }
 }
 async function searchAll(q, first) { msg(t('searching')); try { const j = await withTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=ae&viewbox=54.2,24.6,54.75,24.2&bounded=1&accept-language=${S.lang ? 'ar' : 'en'}&q=${encodeURIComponent(q)}`, 9000), l = j.map(x => ({ name: String(x.display_name).split(/[,،]/).slice(0, 2).join(','), lat: +x.lat, lon: +x.lon, far: 1 })); if (!l.length) return msg(t('noFound', { x: q })); msg(''); if (first) return l; remote = { q, l }; $('q').focus(); suggest(); } catch (e) { msg(t('noFound', { x: q })); } }
@@ -308,10 +325,56 @@ function tapMode(on) { tapping = on; body.classList.toggle('tapping', on); if (m
 function paintHome() { $('q-label').textContent = t(S.mode === 'to' ? 'whereTo' : S.mode === 'from' ? 'whereFrom' : 'whereHome'); $('q').placeholder = t('ph'); $('from-name').textContent = S.from ? nm(S.from) : t('notSet'); $('b-gps').hidden = small() || !navigator.geolocation; $('b-home').textContent = S.home ? t('homeGo') : t('homeSet'); $('note').textContent = t(small() ? 'noteCrop' : 'noteLive'); $('b-look').textContent = t(isDark() ? 'goLight' : 'goDark'); }
 
 // ---------- speech in ----------
-const recLang = () => S.lang ? 'ar-AE' : 'en-GB';
-function listen(cb, id, back) { const R = window.SpeechRecognition || window.webkitSpeechRecognition, no = () => { msg(t(id === 'g-msg' ? 'noMic2' : 'noMic'), id); if (back) $(back).focus(); }; if (!R) return no(); try { const r = new R(); r.lang = recLang(); r.maxAlternatives = 3; let got = false; hush(); r.onresult = e => { got = true; msg('', id); cb([...e.results[0]].map(a => a.transcript)); }; r.onerror = e => { got = true; if (e.error === 'no-speech' || e.error === 'aborted') msg('', id); else no(); }; r.onend = () => { if (!got) msg('', id); }; r.start(); const e = $(id || 'q-msg'); e.hidden = false; e.textContent = t('listening'); } catch (e) { no(); } }
+const recLang = () => { if (S.lang) return 'ar-AE'; const l = (navigator.languages || []).find(x => /^en-/i.test(x)); return l || 'en-US'; };
+let hintList = null; const hints = () => S.lang ? null : hintList || (hintList = HINTS.split('|').map(h => [h, 3]));
+let ear = null;
+function listen(cb, id, back) {   // the Speak buttons outside voice mode
+  const no = k => { msg(t(id === 'g-msg' ? 'noMic2' : 'noMic'), id); if (back) $(back).focus(); }, box = $(id || 'q-msg'), put = x => { box.hidden = false; box.textContent = x; };
+  if (ear) { ear.finish(); return; } hush(); put(t('micWait'));
+  ear = DarbEar.listen({ lang: recLang(), hints: hints(), said: '', onready: () => put(t('listening')), onlive: x => put('“' + x + '”'), ondone: l => { ear = null; msg('', id); cb(l); }, onfail: k => { ear = null; if (k === 'silent') { msg(t('micSilent'), id); if (back) $(back).focus(); } else no(k); } });
+}
+// ---------- understanding a whole sentence: DARB's own AI marks the words, then the place list finds the places ----------
+const NOISE = /^((um+|uh+|er+m?|hm+|ah+|اه|امم)[\s,.]+)+/i;
+function sunset() { const d = uae(), p = nearMe(); for (let m = 960; m < 1200; m += 5) if (W.sunFor(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), m / 60, p.lat, p.lon).el < 0) return m; return 1110; }
+function understand(alts, want) {
+  let best = null; const F = window.DarbFind, t0 = performance.now(); if (!window.DarbListen || !F) return null;
+  for (const a of alts.slice(0, 3)) {
+    if (best && performance.now() - t0 > 700) break;   // slow phones: the first guess is enough
+    const r = DarbListen.run(a.replace(NOISE, '').replace(/\bthis place\b[\s,]*/gi, '').replace(/(هذا المكان|هالمكان)[\s,،]*/g, '')); if (!r) continue; if (r.kind && !F.nearest(r.kind, null, 1)) { delete r.kind; r.words.forEach(w => { if (w.k === 'kind') w.k = ''; }); } let v = r.sure * .1;
+    if (r.to && !r.from && want === 'from' && !/\b(to|go)\b|الى|إلى/.test(a.toLowerCase())) { r.words.forEach(w => { if (w.k === 'to') w.k = 'from'; }); r.from = r.to; r.raw.from = r.raw.to; delete r.to; delete r.raw.to; }
+    const near = nearMe(), pick = k => { const was = r.words.map(w => w.k), l = F.choose(F.fit(r, k, { near, max: 5 })).slice(0, 3); if (!l.length) r.words.forEach((w, i) => { if (w.k === k || was[i] === k) w.k = was[i]; }); r.raw[k] = r.words.filter(w => w.k === k).map(w => w.w).join(' '); v += l.length ? Math.min(1.2, l[0].s) : 0; return l.map(x => x.p); };
+    if (r.kind && !r.to) { const i = r.words.findIndex(w => w.k === 'kind'), n = r.words[i + 1]; if (n && !n.k) { const l = F.find(r.words[i].n + ' ' + n.n, { near }); if (l[0] && l[0].s > 1) { r.words[i].k = n.k = 'to'; r.to = r.kind; r.raw.to = ''; delete r.kind; } } }   // "مول الوحدة" is a name, not any mall
+    if (!r.to && !r.kind && r.words.length > 2 && (r.intent === 'route' || r.sure < .8 && ['other', 'home'].includes(r.intent))) {   // the AI missed a name that the place list knows for certain
+      let hit = null; const free = i => r.words[i] && !r.words[i].k; for (let n = 4; n; n--) for (let i = 0; i + n <= r.words.length; i++) { const w = r.words.slice(i, i + n); if (!w.every((_, j) => free(i + j)) || w[0].n.length < 3 || /^(want|take|walk|going|please|from|this|that|the|where|how|can|you|need|get)$/.test(w[0].n)) continue; const l = F.find(w.map(x => x.n).join(' '), { near, max: 1 }); if (l[0] && l[0].s >= 1.12 && (!hit || l[0].s + n * .02 > hit.s)) hit = { s: l[0].s + n * .02, i, n }; }
+      if (hit) { for (let j = 0; j < hit.n; j++) r.words[hit.i + j].k = 'to'; r.to = r.raw.to = r.words.slice(hit.i, hit.i + hit.n).map(w => w.w).join(' '); r.intent = 'route'; }
+    }
+    r.fromL = r.from ? pick('from') : []; r.toL = r.to ? pick('to') : [];
+    if (!r.to && !r.from && !r.kind && want && r.intent !== 'need' && r.words.length < 7) { const l = F.choose(F.find(r.words.map(w => w.n).join(' '), { near, max: 5 })); if (l.length && l[0].s > .9) { r.intent = 'route'; r[want] = r.raw[want] = r.words.map(w => w.w).join(' '); r[want + 'L'] = l.map(x => x.p); r.words.forEach(w => { w.k = want; }); v += l[0].s; } }
+    if (r.to || r.from || r.kind) { if (!['route', 'nearest', 'home'].includes(r.intent)) r.intent = r.kind && !r.to ? 'nearest' : 'route'; } r.at = r.time ? DarbListen.when(r.time, nowMin(), sunset()) : null; r.text = a;
+    const rest = r.words.filter(w => !w.k).map(w => w.w).join(' '), n = window.DarbNeeds && DarbNeeds.read(rest) || {}; stairs = /(no|without|avoid|not|cant|can.?t|cannot)\b.{0,14}\b(stairs|steps)\b|بدون درج|بلا درج|اصعد الدرج|اطلع درج/i.test(rest), cue = r.intent === 'need' || /wheel|blind|\bsee\b|cane|stick|walker|crutch|deaf|\bhear\b|tired|slow|\brest|knee|dizzy|weak|pain|hurt|كرسي|كفيف|عصا|عكاز|اتعب|أتعب|ببطء|ارتاح|توجع/i.test(rest);
+    r.needs = Object.keys(n).filter(k => cue && n[k] > (r.intent === 'need' ? .5 : .8) && !(k === 'cane' && stairs && !/cane|stick|walker|crutch|عصا|عكاز/i.test(rest))); r.lim = window.DarbNeeds ? DarbNeeds.numbers(rest) : {}; if (stairs) r.lim.noStairs = true;
+    r.v = v; if (!best || v > best.v) best = r; if (v > 1.05 * ((r.to ? 1 : 0) + (r.from ? 1 : 0)) && (r.to || r.from)) break;
+  }
+  return best;
+}
+// the sentence with its words marked: what the AI understood, for everyone to see
+function showAI(A, id) { const e = $(id); if (!A || !A.words.some(w => w.k)) { e.hidden = true; e.innerHTML = ''; return; } const g = [], as = x => { const l = A[x.k + 'L']; return l && l.length === 1 && norm(nm(l[0])) !== norm(x.x) ? ': ' + esc(nm(l[0])) : ''; }; A.words.forEach(w => { const l = g[g.length - 1]; if (l && l.k === w.k) l.x += ' ' + w.w; else g.push({ k: w.k, x: w.w }); }); e.innerHTML = '<span class="aiw">' + g.map(x => x.k ? `<mark class="k-${x.k}">${esc(x.x)}<small>${t('ai_' + x.k)}${as(x)}</small></mark>` : `<span>${esc(x.x)}</span>`).join(' ') + `</span><span class="aib">${t('aiBy')}</span>`; e.hidden = false; }
+const LIMT = { sun: 'liSun', gap: 'liGap', len: 'liLen', noStairs: 'noStairs' }, needText = d => (d.needs || []).map(k => t('h_' + k)).concat(Object.keys(d.lim || {}).map(k => t(LIMT[k], { n: d.lim[k] }))).join(t('comma')), withText = d => { const x = needText(d); return x ? ' ' + t('vWith', { x }) : ''; };
+function useNeeds(d) { (d.needs || []).forEach(k => { S.help[k] = true; for (const f in HELP[k]) delete S.own[f]; }); Object.assign(S.own, d.lim || {}); if ((d.needs || []).length || Object.keys(d.lim || {}).length) applyNeeds(); }
+const tripText = d => t(d.at ? 'tripAt' : 'trip', { a: nm(d.from), b: nm(d.to), t: d.at ? clock(d.at.min) : '' });
 let maybe = null;
-async function heard(alts) { let hit = null; const cl = a => a.replace(/^(take me to|go to|walk to|i want to go to|to|خذني إلى|أريد الذهاب إلى|إلى)\s+/i, '').trim(); for (const a of alts) { const l = search(cl(a)); if (l.length) { hit = l[0]; break; } } if (!hit && !small()) { const l = await searchAll(cl(alts[0]), true); if (l) hit = l[0]; } if (!hit) return msg(t('heard', { x: alts[0] })); maybe = hit; $('confirm-t').textContent = t('didSay', { x: nm(hit) }); $('confirm').hidden = false; tell($('confirm-t').textContent); $('c-yes').focus(); }
+async function heard(alts) {
+  const A = understand(alts, S.mode === 'from' ? 'from' : 'to'); showAI(A, 'ai-said'); $('confirm').hidden = true; if (A && A.intent === 'home' && !A.to) return $('b-home').click();
+  if (A && A.intent === 'need' && !A.to) { $('b-tell').click(); $('tell-q').value = A.text; return readTell(A.text); }
+  const d = { from: A && A.fromL[0] || null, to: A && A.toL[0] || null, at: A && A.at, needs: A ? A.needs : [], lim: A ? A.lim : {} }; if (A && A.kind && !d.to) { const n = DarbFind.nearest(A.kind, d.from || nearMe(), 1); if (n && n[0]) d.to = n[0].p; }
+  const lost = A && (A.to && !d.to ? A.raw.to : A.from && !d.from ? A.raw.from : ''); if (lost && !small()) { const l = await searchAll(lost, true); if (l) d[A.to && !d.to ? 'to' : 'from'] = l[0]; }
+  if (!d.to && !d.from || lost && !(A.to && d.to || A.from && d.from)) { $('q').value = lost || alts[0]; suggest(); return msg(t('heard', { x: lost || alts[0] })); }
+  if (S.mode !== 'to' && !(d.to && d.from)) { maybe = d.to || d.from; $('confirm-t').textContent = t('didSay', { x: nm(maybe) }); } else { d.from = d.from || S.from; maybe = d; $('confirm-t').textContent = d.to && d.from ? tripText(d) + withText(d) : d.to ? t('didSay', { x: nm(d.to) }) : t('tripFrom', { a: nm(d.from) }); }
+  $('confirm').hidden = false; tell($('confirm-t').textContent); $('c-yes').focus();
+}
+function agree() {   // yes, that is the trip
+  const d = maybe; $('confirm').hidden = true; $('ai-said').hidden = true; msg(''); if (!d) return; if (d.lat) return choose(d); if (d.from) S.from = d.from; if (d.at) { S.live = true; S.minute = d.at.min; } useNeeds(d); if (!d.to) { S.mode = 'to'; paintHome(); $('q').focus(); return; } S.mode = 'to'; if (d.to === S.from) return msg(t('samePlace')); S.to = d.to; $('q').value = ''; suggest(false); if (!S.from) { S.mode = 'from'; paintHome(); $('q').focus(); return tell(t('whereFrom')); } go();
+}
 function command(alts) { const s = norm(alts.join(' ')), is = r => r.test(s); if (is(/where|اين/)) msg(whereText(), 'g-msg'); else if (is(/next|التالي/)) { if (!$('g-next').disabled) $('g-next').click(); } else if (is(/repeat|again|كرر/)) $('g-rep').click(); else if (is(/help|مساعد/)) help(); else if (is(/pause|stop|توقف/)) { nav.play = false; paintNav(); tell(t('paused')); } else if (is(/play|resume|start|continue|تابع/)) { nav.play = nav.mode === 'preview'; paintNav(); } else if (is(/exit|quit|خروج/)) $('g-exit').click(); else msg(t('cmdHint'), 'g-msg'); }
 
 // ---------- voice mode: the whole screen is one button, and everything is done by talking ----------
@@ -320,86 +383,108 @@ const vHas = (s, k) => ({
   help: /^(help|help me)$|what can i say|\boptions\b|^مساعد/, em: /\b(emergency|ambulance)\b|طوارئ|اسعاف/, over: /\b(start over|new place|new walk|go back|change place)\b|من جديد|مكان اخر/, here: /\b(here|my location|current location|where i am)\b|هنا|موقعي/,
   start: /\b(start|begin|go|ready|lets go)\b|ابدا|جاهز|يلا/, steps: /\b(steps?|route|directions|whole)\b|خطوات|الطريق/, later: /\b(later|cooler|another time)\b|لاحقا|ابرد/, next: /\b(next|done|continue)\b|التالي/, where: /\bwhere\b|اين/, left: /\b(how far|how long|how much|left|remaining)\b|كم/, stop: /\b(stop|end|finish)\b|توقف|انهاء/
 })[k].test(norm(s));
-const vAny = (alts, k) => alts.some(a => vHas(a, k)), vText = s => S.lang ? s.replace(/(\d) ?°C/g, '$1 درجة') : s.replace(/(\d) min\b/g, '$1 minutes').replace(/\b1 minutes/g, '1 minute').replace(/(\d) m\b/g, '$1 metres').replace(/°C/g, ' degrees');
+const vText = x => { const s = x.replace(/ \/ /g, ', '); return S.lang ? s.replace(/(\d) ?°C/g, '$1 درجة') : s.replace(/(\d) min\b/g, '$1 minutes').replace(/\b1 minutes/g, '1 minute').replace(/(\d) m\b/g, '$1 metres').replace(/°C/g, ' degrees'); };
+// short answers go by keywords; a longer sentence goes by what the AI made of it
+const vAim = { start: 'start', steps: 'steps', next: 'next', where: 'where', left: 'left', stop: 'stop', later: 'besttime', repeat: 'repeat', help: 'help', over: 'over', leave: 'leave' };
+const vAny = (alts, k) => { const A = V.ai; if (vAim[k] && A && A.sure > .6 && alts === V.alts) { if (A.intent === vAim[k]) return true; if (A.words.length > 4) return false; } return alts.some(a => vHas(a, k)); };
 function vBeep(f) { try { V.ac = V.ac || new (window.AudioContext || window.webkitAudioContext)(); const o = V.ac.createOscillator(), g = V.ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, V.ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, V.ac.currentTime + .16); o.connect(g).connect(V.ac.destination); o.start(); o.stop(V.ac.currentTime + .17); } catch (e) { /* no sound */ } }
-function vPaint(st) { V.state = st; $('vm').dataset.state = st; $('vm-state').textContent = t(st === 'talk' ? 'vTalking' : st === 'ear' ? 'vEar' : V.em ? 'vCall' : 'vTap'); }
-function vQuiet() { V.n++; if (V.rec) { const r = V.rec; V.rec = null; try { r.abort(); } catch (e) { /* stopped */ } } try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+function vPaint(st) { V.state = st; $('vm').dataset.state = st; $('vm-state').textContent = t(st === 'talk' ? 'vTalking' : st === 'ear' ? 'vEar' : st === 'wait' ? 'micWait' : V.em ? 'vCall' : 'vTap'); }
+function vQuiet() { V.n++; if (V.ear) { const r = V.ear; V.ear = null; r.cancel(); } try { speechSynthesis.cancel(); } catch (e) { /* none */ } }
+const vParts = s => (s.match(/[^.!?؟]+[.!?؟]*/g) || [s]).map(x => x.trim()).filter(Boolean).flatMap(x => { const ar = /[\u0621-\u064a]/; if (S.lang || !ar.test(x)) return [[x, S.lang ? 'ar' : 'en']]; return (x.match(/[\u0600-\u06ff][\u0600-\u06ff\s]*|[^\u0600-\u06ff]+/g) || [x]).map(y => [y.trim(), ar.test(y) ? 'ar' : 'en']).filter(y => /[\w\u0621-\u064a]/.test(y[0])); });   // an Arabic name inside an English sentence gets an Arabic voice
 function vSay(s, after) {   // one sentence at a time: some browsers cut long speech off
-  s = vText(s); vQuiet(); V.last = s; const id = V.n, parts = (s.match(/[^.!?؟]+[.!?؟]*/g) || [s]).map(x => x.trim()).filter(Boolean), can = 'speechSynthesis' in window; $('vm-said').textContent = s; vPaint('talk'); let i = 0;
+  s = vText(s); vQuiet(); V.last = s; const id = V.n, can = 'speechSynthesis' in window, parts = vParts(s); $('vm-said').textContent = s; vPaint('talk'); let i = 0;
   const next = () => {
-    if (id !== V.n || !V.on) return; if (i >= parts.length || V.fast || !can) { vPaint('idle'); if (!can) $('live').textContent = s; if (after) after(); return; }
-    const p = parts[i++], u = utter(p); let over = false, tm = 0; const fin = () => { if (!over) { over = true; clearTimeout(tm); next(); } }; u.onend = fin; u.onerror = fin; tm = setTimeout(fin, 2500 + p.length * 120); try { speechSynthesis.speak(u); } catch (e) { fin(); }
+    if (id !== V.n || !V.on) return; if (i >= parts.length || V.fast || !can) { if (!can) $('live').textContent = s; const end = () => { if (id !== V.n || !V.on) return; vPaint('idle'); if (after) after(); }; return V.fast || !can || !after ? end() : setTimeout(end, window.__quick ? 0 : 280); }   // let the room go quiet before listening
+    const p = parts[i++], u = utter(p[0], p[1]); let over = false, tm = 0, more = 0; const fin = () => { if (!over) { over = true; clearTimeout(tm); next(); } }, late = () => { if (speechSynthesis.speaking && more++ < 4) tm = setTimeout(late, 2500); else fin(); }; u.onend = fin; u.onerror = fin; tm = setTimeout(late, 2500 + p[0].length * 110); V.u = u; try { speechSynthesis.speak(u); } catch (e) { fin(); }
   };
   setTimeout(next, 60);
 }
-function vAsk(s, then) { V.then = then; V.asked = s; V.miss = 0; vSay(s, () => vListen()); }
+function vAsk(s, then, o) { V.then = then; V.asked = s; V.miss = 0; V.short = !!(o && o.short); V.want = o && o.want || ''; V.many = o && o.many || null; vSay(s, () => vListen()); }
+const vLastQ = () => { const q = V.asked || ''; return q.length < 130 ? q : (q.match(/[^.!?؟]+[.!?؟]*\s*$/) || [''])[0].trim(); };   // a short question again in full, a long one only its last sentence
 function vListen(byTap) {
-  if (!V.on) return; const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!R || V.noMic) { vPaint('idle'); if (!V.told) { V.told = true; const keep = V.last; return vSay(t('vNoMic') + ' ' + keep, () => $('vm-q').focus()); } return $('vm-q').focus(); }
-  vQuiet(); const id = V.n;
-  try {
-    const r = V.rec = new R(); r.lang = recLang(); r.maxAlternatives = 4; let got = false;
-    r.onresult = e => { if (id !== V.n) return; got = true; V.rec = null; vBeep(520); vHeard([...e.results[0]].map(a => a.transcript)); };
-    r.onerror = e => { if (id !== V.n) return; got = true; V.rec = null; if (/not-allowed/.test(e.error) && byTap || e.error === 'service-not-allowed' && byTap || e.error === 'audio-capture' || e.error === 'language-not-supported') { V.noMic = true; return vListen(); } if (e.error === 'network') return vSay(t('vNet')); vMissed(); };
-    r.onend = () => { if (id === V.n && !got) { V.rec = null; vMissed(); } }; r.start(); vPaint('ear'); vBeep(880); if (canBuzz) buzz('left');
-  } catch (e) { V.rec = null; vPaint('idle'); }
+  if (!V.on) return;
+  if (!DarbEar.supported || V.noMic) { vPaint('idle'); if (!V.told) { V.told = true; const keep = V.last; return vSay(t('vNoMic') + ' ' + keep, () => $('vm-q').focus()); } return $('vm-q').focus(); }
+  vQuiet(); const id = V.n, mine = f => x => { if (id === V.n && V.on) f(x); }; $('vm-you').textContent = ''; vPaint('wait');
+  V.ear = DarbEar.listen({ lang: recLang(), hints: hints(), said: V.last, short: V.short,
+    onready: mine(() => { vPaint('ear'); vBeep(880); if (canBuzz) buzz('left'); }), onlive: mine(x => { $('vm-you').textContent = '“' + x + '”'; }), onlevel: v => { if (id === V.n) { $('vm-go').classList.add('lv'); $('vm-go').style.setProperty('--lv', v.toFixed(2)); } },
+    ondone: mine(l => { V.ear = null; vBeep(520); vHeard(l); }),
+    onfail: mine(k => { V.ear = null; if (k === 'network') return vSay(t('vNet')); if (k === 'none' || k === 'denied' && byTap) { V.noMic = true; return vListen(); } vMissed(); }) });
 }
-function vMissed() { V.miss = (V.miss || 0) + 1; if (V.miss === 1 && !nav) vSay(t('vMissed') + ' ' + ((V.asked || '').match(/[^.!?؟]+[.!?؟]*\s*$/) || [''])[0].trim()); else vPaint('idle'); }
+function vMissed() { V.miss = (V.miss || 0) + 1; if (V.miss === 1 && !nav) vSay(t('vMissed') + ' ' + vLastQ(), () => vListen()); else if (V.miss === 2 && !nav) vSay(t('vWait')); else vPaint('idle'); }   // asked once more, then it waits for a tap
 function vTapped() {
   if (V.em) { V.em = 0; vQuiet(); vPaint('idle'); location.href = 'tel:998'; return; } if (V.first) { V.first = false; return vWhere(true); }
-  if (V.state === 'ear') { if (V.rec) try { V.rec.stop(); } catch (e) { /* stopped */ } return; } vListen(true);
+  if (V.state === 'ear' || V.state === 'wait') { if (V.ear) V.ear.finish(); return; } vListen(true);
 }
 function vHeard(alts) {
-  $('vm-you').textContent = t('vYou', { x: alts[0] }); V.miss = 0; if (V.em) { V.em = 0; return vSay(t('vEmOff')); }
-  if (vAny(alts, 'leave')) return vClose(); if (vAny(alts, 'em')) return vEmergency(); if (vAny(alts, 'repeat')) return nav ? vSay(speakLeg(Math.max(0, nav.i))) : vAsk(V.asked || V.last, V.then);
-  if (vAny(alts, 'over')) return vWhere(); if (vAny(alts, 'help')) return nav ? vSay(t('vWalkHelp')) : vAsk(t('vHelp') + ' ' + (V.asked || ''), V.then);
+  V.alts = alts; V.miss = 0; $('vm-you').textContent = t('vYou', { x: alts[0] }); if (V.em) { V.em = 0; V.ai = null; return vSay(t('vEmOff')); }
+  const quick = vOnly(alts) || V.many && vNum(alts) >= 0 && alts[0].split(/\s+/).length < 4, A = V.ai = quick ? null : understand(alts, V.want); if (!quick) showAI(A, 'vm-ai');
+  const trip = A && (A.to || A.from || A.kind || A.intent === 'home' && A.sure > .6);
+  if (alts.some(a => vHas(a, 'em')) && !(A && A.toL && A.toL.length)) return vEmergency();
+  if (trip) return vTrip(A);
+  if (vAny(alts, 'leave')) return vClose(); if (vAny(alts, 'repeat')) return nav ? vSay(speakLeg(Math.max(0, nav.i))) : vAsk(V.asked || V.last, V.then, V);
+  if (vAny(alts, 'over')) return vWhere(); if (vAny(alts, 'help')) return nav ? vSay(t('vWalkHelp')) : vAsk(t('vHelp') + ' ' + vLastQ(), V.then, V);
+  if (A && A.intent === 'heat' && A.sure > .6) return vHeat(); if (A && (A.intent === 'need' && A.sure > .5 || Object.keys(A.lim).length) && !quick) return vNeeds(A);
   if (V.then) V.then(alts); else vWhere();
 }
 function vEmergency() { const id = V.em = Date.now(); vSay(t('vEmerg'), () => { vPaint('idle'); setTimeout(() => { if (V.em === id && V.on) { V.em = 0; vSay(t('vEmOff')); } }, 10000); }); }
-// places: forgiving about how speech recognition spells Arabic names, by comparing the consonants
-const vBones = s => norm(s).replace(/\b(the|al|el|ad|as|ar|street|st)\b/g, '').replace(/(^|\s)ال/g, '').replace(/ph/g, 'f').replace(/[ck]h?|q/g, 'k').replace(/th|dh|z/g, 's').replace(/[aeiouywh\s-]|[اويىءئؤه]/g, '').replace(/(.)\1+/g, '$1');
-function vNear(a, b) { if (!a || !b) return 0; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return 1 - d[a.length][b.length] / Math.max(a.length, b.length); }
-const vClean = a => a.replace(/^\s*(please\s+)?(((can|could) you\s+)?(take|walk|bring|guide) me to|i('?d like| want| need) to (go|walk|get) to|(go|walk|get) to|to|my destination is|i am (at|in|near)|i'm (at|in|near)|from|خذني إلى|خذني الى|أريد الذهاب إلى|اريد الذهاب الى|أنا في|انا في|إلى|الى)\s+/i, '').replace(/^\s*the\s+/i, '').replace(/[\s,.]*(please|من فضلك)?[\s.?!]*$/i, '').trim();
-async function vFind(alts) {
-  const same = PLACES.find(p => alts.some(a => (p.n || [p.name]).some(n => norm(n) === norm(vClean(a))))); if (same) return [same];   // the exact name wins
-  const old = S.mode; S.mode = 'any'; let l = []; for (const a of alts) { const q = vClean(a); if (q) l = l.concat(search(q)); } S.mode = old;
-  if (!l.length) l = alts.flatMap(a => { const q = vBones(vClean(a)); return q.length < 2 ? [] : PLACES.map(p => [p, Math.max(...(p.n || [p.name]).map(n => vNear(q, vBones(n))))]).filter(x => x[1] >= .7); }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  if (!l.length && !small()) l = (await searchAll(vClean(alts[0]), true)) || []; const seen = {}; return l.filter(p => { const k = nm(p); return seen[k] ? false : (seen[k] = 1); }).slice(0, 3);
-}
 const vNum = alts => { const s = norm(alts.join(' ')); return /\b(1|one|won|first)\b|واحد|الاول/.test(s) ? 0 : /\b(2|two|too|second)\b|اثن|الثاني/.test(s) ? 1 : /\b(3|three|third)\b|ثلاث|الثالث/.test(s) ? 2 : -1; };
-const vOnly = alts => alts.every(a => /^(yes|yeah|yep|yup|ok|okay|sure|correct|right|no|nope|start|steps|ready|later|next|here|um+|uh+|نعم|لا|ابدا|جاهز|هنا|التالي)( (please|thanks))?$/.test(norm(a)));   // an answer to a question, not a place
-async function vPick(alts, ok, again) {
-  if (vOnly(alts)) return vAsk(t('vPlace') + ' ' + ((V.asked || '').match(/[^.!?؟]+[.!?؟]*\s*$/) || [''])[0].trim(), V.then);
-  vPaint('talk'); $('vm-said').textContent = t('searching'); const l = await vFind(alts); if (!V.on) return; const retry = a => vPick(a, ok, again);
-  if (!l.length) return vAsk(t('vNone', { x: vClean(alts[0]) || alts[0] }), retry);
-  if (l.length === 1) return vAsk(t('vRight', { x: nm(l[0]) }), a => vAny(a, 'no') ? again() : vAny(a, 'yes') ? ok(l[0]) : retry(a));
-  vAsk(t('vMany', { n: l.length, x: l.map((p, i) => t('vN' + (i + 1)) + ': ' + nm(p)).join('. ') }), a => { const i = vNum(a); if (i >= 0 && l[i]) return ok(l[i]); if (vAny(a, 'no')) return again(); retry(a); });
+const vOnly = alts => alts.every(a => /^((yes|yeah|yep|yup|ok|okay|sure|correct|right|no|nope|start|steps|ready|later|next|here|repeat|again|help|stop|um+|uh+|نعم|لا|ابدا|جاهز|هنا|التالي|كرر|مساعده|لاحقا|خطوات|توقف|ايوه|تمام|صح)( |$))+(please|thanks)?$/.test(norm(a)));   // an answer to a question, not a place
+const vCanGps = () => !!navigator.geolocation && !small(), vPlaceQ = () => vAsk(t('vPlace') + ' ' + vLastQ(), V.then, V);
+// one place out of what was heard: sure -> it, not sure -> ask which, unknown -> search the online map, then say so
+function vWhich(l, x, want) {
+  return new Promise(done => { (async () => {
+    if (!l.length && !small()) { vPaint('talk'); $('vm-said').textContent = t('searching'); l = (await searchAll(x, true) || []).slice(0, 3); msg(''); if (!V.on) return; } if (!l.length) { V.lost = (V.lost || 0) + 1; return vAsk(t(V.lost > 1 ? 'vNone2' : 'vNone', { x }), a => vOnly(a) ? vPlaceQ() : vAsk(t('vNone', { x: a[0] }), V.then, V), { want }); }
+    V.lost = 0; if (l.length === 1) return done(l[0]);
+    const q = t('vMany', { n: l.length, x: l.map((p, i) => t('vN' + (i + 1)) + ': ' + nm(p)).join('. ') }), then = a => { const i = vNum(a); if (l[i]) return done(l[i]); if (vAny(a, 'no')) return vAsk(t(want === 'from' ? 'vFromNo' : 'vWhere'), vPlaceQ, { want }); vAsk(q, then, { want, many: l, short: 1 }); }; vAsk(q, then, { want, many: l, short: 1 });
+  })(); });
 }
-function vWhere(first) { V.hook = null; if (S.screen !== 'home') show('home'); vAsk((first === true ? t('vHello') + ' ' : '') + t('vWhere'), a => vPick(a, p => { S.to = p; vFrom(); }, vWhere)); }
-const vCanGps = () => !!navigator.geolocation && !small();
-function vFrom(ask) {
-  const other = p => { S.from = p; vGo(); }, again = () => vFrom(true);
-  if (S.from && !S.from.me && ask !== true && S.from !== S.to) return vAsk(t('vFromIs', { x: nm(S.from) }), a => vAny(a, 'no') ? again() : vAny(a, 'yes') ? vGo() : vAny(a, 'here') && vCanGps() ? vHere() : vPick(a, other, again));
-  vAsk(t(vCanGps() ? 'vFrom' : 'vFromNo'), a => vAny(a, 'here') && vCanGps() ? vHere() : vPick(a, other, again));
+// a trip in one sentence, or a correction to the one being planned
+async function vTrip(A) {
+  const d = V.d = V.d || {}; if (A.at) d.at = A.at; if (A.needs.length) d.needs = A.needs; if (Object.keys(A.lim).length) d.lim = A.lim;
+  if (A.from) { d.from = await vWhich(A.fromL, A.raw.from, 'from'); } if (A.intent === 'home' && !A.to) { if (!S.home) return vAsk(t('vNoHome'), vPlaceQ, { want: 'to' }); d.to = S.home; d.kind = null; }
+  if (A.kind && !A.to) { d.kind = A.kind; d.to = null; } if (A.to) { d.kind = null; d.to = await vWhich(A.toL, A.raw.to, 'to'); } vPlan();
 }
+function vPlan() {   // ask only for what is missing, then check everything with one question
+  const d = V.d; if (!d.to && !d.kind) return vAsk((d.from ? t('vFromOk', { x: nm(d.from) }) + ' ' : '') + t('vWhere'), vPlaceQ, { want: 'to' }); if (!d.from) d.from = S.from || null; if (!d.from) return vFrom();
+  if (d.kind) { const n = DarbFind.nearest(d.kind, d.from, 4), hit = n && n.map(x => x.p).find(p => p !== d.from && far(p, d.from) > 25); if (!hit) { const k = d.kind; d.kind = null; return vAsk(t('vNoKind', { x: k }), vPlaceQ, { want: 'to' }); } d.to = hit; }
+  if (d.from === d.to) { d.from = null; S.from = null; return vAsk(t('vSame') + ' ' + t('vFromNo'), vPlaceQ, { want: 'from' }); }
+  const m = far(d.from, d.to); if (m > 4000) return vFar(d, m);
+  const q = tripText(d) + (d.at && d.at.d ? ' ' + t('vToday') : '') + withText(d) + ' ' + t('vOk'), then = a => vAny(a, 'no') ? vAsk(t('vFix'), vPlaceQ) : vAny(a, 'yes') || vAny(a, 'start') ? vGo() : vAny(a, 'here') && vCanGps() ? vHere() : vAsk(q, then, { short: 1 }); vAsk(q, then, { short: 1 });
+}
+function vFar(d, m) {   // too far to walk: offer the nearest bus stop instead of a dead end
+  const n = (DarbFind.nearest('bus stop', d.from, 1) || [])[0], q = t('vTooFar', { x: nm(d.to), n: r0(m / 1000) }); if (!n || n.d > 2500 || n.p === d.from) { d.to = null; return vAsk(q + ' ' + t('vWhere'), vPlaceQ, { want: 'to' }); }
+  vAsk(q + ' ' + t('vBus', { x: nm(n.p), n: m10(n.d) }), a => { if (vAny(a, 'yes')) { d.to = n.p; return vGo(); } d.to = null; vAsk(t('vWhere'), vPlaceQ, { want: 'to' }); }, { short: 1 });
+}
+function vWhere(first) { V.hook = null; V.d = {}; showAI(null, 'vm-ai'); V.lost = 0; if (S.screen !== 'home') show('home'); vAsk((first === true ? t('vHello') + ' ' + t('vSayLike') + ' ' : '') + t('vWhere'), a => vOnly(a) ? vPlaceQ() : vAsk(t('vNone', { x: a[0] }), V.then, V), { want: 'to' }); }
+function vFrom() { vAsk(t('vGoing', { x: V.d.kind && !V.d.to ? t('vNearest', { x: V.d.kind }) : nm(V.d.to) }) + ' ' + t(vCanGps() ? 'vFrom' : 'vFromNo'), a => vAny(a, 'here') && vCanGps() ? vHere() : vOnly(a) ? vPlaceQ() : vAsk(t('vNone', { x: a[0] }), V.then, V), { want: 'from' }); }
 function vHere() {
-  vSay(t('gpsWait')); const lost = k => { S.from = null; vSay(t(k), () => vFrom(true)); };
-  navigator.geolocation.getCurrentPosition(e => { if (!V.on) return; const p = { lat: e.coords.latitude, lon: e.coords.longitude, me: 1 }; if (far(p, { lat: 24.45, lon: 54.5 }) > 60000) return lost('locFar'); S.from = p; vGo(); }, () => { if (V.on) lost('vNoGps'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  vSay(t('gpsWait')); const lost = k => { V.d.from = S.from = null; vSay(t(k), () => vFrom()); };
+  navigator.geolocation.getCurrentPosition(e => { if (!V.on) return; const p = { lat: e.coords.latitude, lon: e.coords.longitude, me: 1 }; if (far(p, { lat: 24.45, lon: 54.5 }) > 60000) return lost('locFar'); V.d.from = p; vPlan(); }, () => { if (V.on) lost('vNoGps'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
-async function vGo() { if (S.from === S.to) return vSay(t('vSame'), () => { S.from = null; vFrom(true); }); if (far(S.from, S.to) > 4000) return vSay(t('tooFar'), () => vWhere()); S.mode = 'to'; vSay(t('loading')); await go(); if (V.on) vResult(); }
+async function vGo() {
+  const d = V.d || {}; V.hook = null; if (d.from) S.from = d.from; if (d.to) S.to = d.to; if (d.at) { S.live = true; S.minute = d.at.min; } useNeeds(d);
+  V.d = { from: S.from, to: S.to, at: d.at }; S.mode = 'to'; vSay(t('loading')); await go(); if (V.on) vResult();
+}
+async function vHeat() { const back = V.then, o = { want: V.want, short: V.short, many: V.many }; vPaint('talk'); if (!(S.wx && S.wx.day === uae().getUTCDate())) await weather(nearMe()).catch(() => { S.wx = null; }); if (!V.on) return; const was = S.live; S.live = true; const e = env(nowMin()); S.live = was; const s = e ? t('vHot', { a: r0(e.temp), b: r0(e.hi) }) : t('vNoWx'); if (nav || !back) return vSay(s); const q = vLastQ(); V.then = back; vSay(s + ' ' + q, () => { Object.assign(V, o); vListen(); }); }
+function vNeeds(A) {   // something about the person: checked with them before anything changes
+  const back = () => nav ? vSay(t('needsSaved')) : S.screen === 'route' && res ? vResult() : V.d && (V.d.to || V.d.kind) ? vPlan() : vWhere(), x = needText(A); if (!x) return vAsk(t('vNoNeed') + ' ' + vLastQ(), V.then, V);
+  vAsk(t('vNeedQ', { x }), a => { if (vAny(a, 'yes')) useNeeds(A); back(); }, { short: 1 });
+}
+function vBest() { if (!ctx) return vWhere(); vSay(t('search')); bestTime(); const id = V.n, t0 = Date.now(); (function look() { if (!V.on || id !== V.n) return; const b = $('best').querySelector('.bars'); if (!b) return Date.now() - t0 < 30000 ? setTimeout(look, 150) : vResult(); vAsk($('best').querySelector('p').textContent + ' ' + t('vStartQ'), V.res); })(); }
 async function vResult() {
   V.hook = null; if (!res || !ctx) return vAsk(t('vFail'), a => vAny(a, 'no') ? vWhere() : vGo());
   for (let i = 0; i < 80 && res && res.advice && res.advice[0] && res.advice[0].k === 'search'; i++) await new Promise(r => setTimeout(r, 100)); if (!V.on || !res) return; if (res.none) return vSay(t('none') + '. ' + t('noPath'), () => vWhere());
   const d = res.darb, b = [...document.querySelectorAll('#s-route [data-do]')].find(x => ['cool', 'gap', 'later'].includes(x.dataset.do) && !x.closest('#best')), offer = b ? b.textContent.trim() : '', take = () => { b.click(); vResult(); };
-  if (!d) { const why = [t('none') + '.', ...reasons(res.nearest, 'over')].join(' '); return offer ? vAsk(why + ' ' + t('vOffer', { x: offer }), a => vAny(a, 'yes') ? take() : vAny(a, 'no') ? vWhere() : vResult()) : vSay(why, () => vWhere()); }
+  if (!d) { const why = [t('none') + '.', ...reasons(res.nearest, 'over')].join(' '); return offer ? vAsk(why + ' ' + t('vOffer', { x: offer }), a => vAny(a, 'yes') ? take() : vAny(a, 'no') ? vWhere() : vResult(), { short: 1 }) : vSay(why, () => vWhere()); }
   const l = legs(d), hot = $('heat').querySelector('.heat b'), n = l.filter(x => x.mod && x.mod !== 'arrive' && x.mod !== 'straight').length;
   const bits = [t('vRes', { x: nm(S.to), a: r0(d.min), b: m10(d.len) }) + stepsN(d.len) + '.', sunText(d) + '.', t('vTurns', { n, c: d.crossings }), hot ? hot.textContent : '', ...(hasLimits() ? reasons(d, 'unknown') : []), offer ? t('vLater', { x: offer }) : '', t('vStartQ')];
   const list = () => l.map((x, i) => x.mod === 'arrive' ? x.txt + '.' : (i + 1) + ': ' + x.txt + ', ' + t('mN', { n: m10(x.end - x.at) }) + stepsN(x.end - x.at) + '.').join(' ');
-  const then = a => vAny(a, 'steps') ? vAsk(list() + ' ' + t('vStartQ'), then) : vAny(a, 'later') && offer ? take() : vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vReady() : vAsk(t('vStartQ'), then);
-  vAsk(bits.filter(Boolean).join(' '), then);
+  const then = a => vAny(a, 'steps') ? vAsk(list() + ' ' + t('vStartQ'), then) : vAny(a, 'later') ? offer ? take() : vBest() : vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vReady() : vAsk(t('vStartQ'), then);
+  V.res = then; vAsk(bits.filter(Boolean).join(' '), then, { short: 1 });
 }
-function vReady() { vAsk(t('vSafe'), a => vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vWalk() : vReady()); }
+function vReady() { vAsk(t('vSafe'), a => vAny(a, 'no') ? vWhere() : vAny(a, 'start') || vAny(a, 'yes') ? vWalk() : vReady(), { short: 1 }); }
 function vWalk() {
+  showAI(null, 'vm-ai');
   let first = true; V.hook = s => { const p = first && nav && nav.mode === 'preview' && !S.from.me; first = false; vSay(s + (p ? ' ' + t('vPractice') : nav && nav.legs[Math.max(0, nav.i)].mod === 'arrive' ? ' ' + t('vAgain') : '')); };
   V.then = a => {
     if (!nav || nav.legs[Math.max(0, nav.i)].mod === 'arrive' || vAny(a, 'stop')) return vWhere(); const left = Math.max(1, nav.m.len - nav.d);
@@ -410,10 +495,10 @@ function vWalk() {
 const vRest = () => document.querySelectorAll('body > header, body > main, body > .mapbox, body > .skip');
 function vOpen(wait) {
   if (V.on) return; if (!S.help.blind) { S.help.blind = true; applyNeeds(); } hush(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); V.on = true; V.em = 0; V.hook = null; V.then = null; $('live').textContent = ''; $('vm').hidden = false; vRest().forEach(e => { e.inert = true; }); $('vm-you').textContent = ''; $('vm-go').focus();
-  if (wait === true) { V.first = true; $('vm-said').textContent = t('vBegin'); return vPaint('idle'); } V.first = false; if (nav) vWalk(); else if (S.screen === 'route' && res) vResult(); else vWhere(true);
+  $('vm-ai').hidden = true; V.d = V.d || {}; DarbEar.prep(recLang()); if (wait === true) { V.first = true; $('vm-said').textContent = t('vBegin'); return vPaint('idle'); } V.first = false; if (nav) vWalk(); else if (S.screen === 'route' && res) vResult(); else vWhere(true);
 }
 function vClose() { vQuiet(); V.on = false; V.then = V.hook = null; V.em = 0; $('vm').hidden = true; vRest().forEach(e => { e.inert = false; }); $(S.screen === 'home' ? 'h-home' : S.screen === 'route' ? 'h-route' : 'h-go').focus({ preventScroll: true }); $('live').textContent = t('vBye'); }
-function vTyped(e) { e.preventDefault(); const q = $('vm-q').value.trim(); if (!q) return; $('vm-q').value = ''; vQuiet(); if (V.first || !V.then) { V.first = false; V.then = a => vPick(a, p => { S.to = p; vFrom(); }, vWhere); } vHeard([q]); }
+function vTyped(e) { e.preventDefault(); const q = $('vm-q').value.trim(); if (!q) return; $('vm-q').value = ''; vQuiet(); if (V.first || !V.then) { V.first = false; V.d = {}; V.asked = t('vWhere'); V.want = 'to'; V.then = vPlaceQ; } vHeard([q]); }
 
 // ---------- tell DARB, and health documents ----------
 function readTell(text) {
@@ -435,7 +520,7 @@ function show(s, first) { if (s !== 'go' && nav) endWalk(); S.screen = s; body.d
 function language(l) {
   S.lang = l; store.put('darb-lang', l); root.lang = l ? 'ar' : 'en'; root.dir = l ? 'rtl' : 'ltr'; document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $('b-lang').textContent = l ? 'English' : 'العربية'; $('b-lang').lang = l ? 'en' : 'ar'; $('map').setAttribute('aria-label', t('mapL')); $('mapbox').setAttribute('aria-label', l ? 'الخريطة' : 'Map'); $('days').setAttribute('aria-label', l ? 'اليوم' : 'Day'); $('chips2').setAttribute('aria-label', t('helpsYou')); $('b-size').textContent = t('mapBig');
   $('s-month').innerHTML = MN.map((m, i) => `<option value="${i}">${m[l]}</option>`).join(''); $('real').innerHTML = REAL.map(x => `<li>${x[l]}</li>`).join(''); $('ex').innerHTML = [1, 2, 4, 5, 3].map(i => `<li><button type="button" class="second" data-ex="${i}">${t('ex' + i)}</button></li>`).join(''); $('doc-ex').innerHTML = [['a-wheelchair', 'wheel'], ['b-older-adult', 'slow'], ['c-low-vision', 'low'], ['d-autistic-adult', 'simple']].map(x => `<button type="button" class="second" data-doc="${x[0]}">${t('h_' + x[1])}</button>`).join('');
-  const m = window.DARB_NEEDS; if (m) $('ai-how').textContent = t('aiHow', { n: m.test.all.n, a: r0(100 * m.test.all.f1), b: r0(100 * m.rules.all.f1) }); chips(); $('chip-msg').hidden = true; paintHome(); $('vib-p').hidden = !canBuzz; $('vib-l').hidden = !canBuzz; $('vib-n').hidden = canBuzz; if (map) drawBase(); if (S.screen === 'route' && res) { drawRoute(); renderRoute(); } if (nav) { nav.legs = legs(nav.m); drawRoute(); drawMe(); paintNav(); }
+  const m = window.DARB_NEEDS; if (m) $('ai-how').textContent = t('aiHow', { n: m.test.all.n, a: r0(100 * m.test.all.f1), b: r0(100 * m.rules.all.f1) }); const q = window.DARB_LISTEN; if (q) $('ai-how2').textContent = t('aiHow2', { n: q.score.n, a: r0(100 * q.score.places), b: r0(100 * q.score.rules), c: r0(100 * q.score.intent) }); chips(); $('chip-msg').hidden = true; paintHome(); $('vib-p').hidden = !canBuzz; $('vib-l').hidden = !canBuzz; $('vib-n').hidden = canBuzz; if (map) drawBase(); if (S.screen === 'route' && res) { drawRoute(); renderRoute(); } if (nav) { nav.legs = legs(nav.m); drawRoute(); drawMe(); paintNav(); }
 }
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches, F = $('f-needs'), el = k => F.elements.namedItem(k), BOXES = ['noStairs', 'bench', 'mall', 'cool', 'nomap', 'voice', 'big', 'hc', 'still', 'vib', 'cb', 'flash', 'one', 'count'], NUM = ['sun', 'gap', 'len', 'stride'];
 function fill(n) { el('pace').value = n.pace; NUM.concat('look', 'tel').forEach(k => { el(k).value = n[k]; }); BOXES.forEach(k => { el(k).checked = n[k]; }); ['sun', 'gap', 'len'].forEach(k => { $('e-' + k).textContent = ''; el(k).removeAttribute('aria-invalid'); }); }
@@ -456,8 +541,8 @@ function example(i) {
 $('q').addEventListener('input', () => { if (!$('q-msg').hidden) msg(''); remote = null; suggest(); }); $('q').addEventListener('focus', () => suggest()); $('q').addEventListener('click', () => { if ($('list').hidden) suggest(); });
 $('q').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if ($('list').hidden) suggest(); if (shown.length) mark(act + (e.key === 'ArrowDown' ? 1 : act < 0 ? 0 : -1)); } else if (e.key === 'Escape') suggest(false); });
 $('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('q')) suggest(false); }, 180)); $('list').addEventListener('pointerdown', e => e.preventDefault()); $('list').addEventListener('click', e => { const li = e.target.closest('li'); if (li) choose(shown[+li.dataset.i]); });
-$('f-to').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (act >= 0) return choose(shown[act]); if (!q) return msg(t('typeOne')); const l = search(q); if (l.length) choose(l[0]); else if (small()) msg(t('noPlace')); else searchAll(q); });
-$('b-mic').onclick = () => { suggest(false); $('confirm').hidden = true; listen(heard, 'q-msg', 'q'); }; $('c-yes').onclick = () => choose(maybe); $('c-no').onclick = () => { $('confirm').hidden = true; $('b-mic').focus(); };
+$('f-to').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (act >= 0) return choose(shown[act]); if (!q) return msg(t('typeOne')); if (q.split(/\s+/).length > 3) { const A = understand([q], 'to'); if (A && (A.to && A.from || A.kind || A.to && A.words.some(w => !w.k))) return heard([q]); } const l = search(q); if (l.length) choose(l[0]); else if (small()) msg(t('noPlace')); else searchAll(q); });
+$('b-mic').onclick = () => { suggest(false); $('confirm').hidden = true; $('ai-said').hidden = true; listen(heard, 'q-msg', 'q'); }; $('c-yes').onclick = agree; $('c-no').onclick = () => { $('confirm').hidden = true; $('b-mic').focus(); };
 $('b-from').onclick = () => { S.mode = 'from'; paintHome(); $('q').focus(); }; $('b-gps').onclick = locate; $('b-home').onclick = () => { if (S.home) { S.mode = 'to'; choose(S.home); } else { S.mode = 'home'; paintHome(); $('q').focus(); } }; $('b-tap').onclick = () => tapMode(!tapping); $('b-ex').onclick = () => { const h = $('ex').hidden; $('ex').hidden = !h; $('b-ex').setAttribute('aria-expanded', h); if (h) $('ex').scrollIntoView({ block: 'nearest' }); }; $('ex').onclick = e => { const b = e.target.closest('[data-ex]'); if (b) example(+b.dataset.ex); };
 ['chips', 'chips2'].forEach(id => { $(id).onclick = e => { const b = e.target.closest('[data-help]'); if (!b) return; const k = b.dataset.help; setHelp(k, !S.help[k], id === 'chips2'); if (id === 'chips2') { const own = S.own; fill(S.needs); void own; tell(S.help[k] ? t('h_' + k) + '. ' + t('e_' + k) : t('off_', { x: t('h_' + k) })); } }; });
 $('b-tell').onclick = () => { $('tell-out').innerHTML = ''; msg('', 'tell-msg'); $('d-tell').showModal(); $('tell-q').focus(); }; $('f-tell').onsubmit = e => { e.preventDefault(); readTell($('tell-q').value); }; $('tell-mic').onclick = () => listen(a => { $('tell-q').value = a[0]; readTell(a[0]); }, 'tell-msg', 'tell-q');
@@ -483,5 +568,5 @@ CROP = P.decode(window.DARB_CROP); { const p = store.get('darb-needs', true), h 
 S.minute = nowMin(); S.live = true; S.needs = derive(); try { initMap(); } catch (e) { map = null; console.error(e); } language(store.get('darb-lang') ? 1 : 0); applyNeeds(); show('home', true);
 ready = loadIndex().then(() => { buildPlaces(); if (small()) { S.from = LAND[0]; } paintHome(); if (map && S.screen === 'home') { drawBase(); HOME(); } const m = /^#try-(\d)$/.exec(location.hash); if (m) example([2, 5, 4, 1, 3][+m[1]] || 2); else if (location.hash === '#needs') openNeeds(); else if (location.hash === '#tell') $('b-tell').click(); else if (location.hash === '#voice') vOpen(true); else { const h = /^#help-(\w+)$/.exec(location.hash); if (h && HELP[h[1]] && !S.help[h[1]]) setHelp(h[1], true); } });
 if ('serviceWorker' in navigator && /^http/.test(location.protocol) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ });
-window.DARB = { S, P, V, vFind, places: () => PLACES, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
+window.DARB = { S, P, V, understand, places: () => PLACES, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
 }

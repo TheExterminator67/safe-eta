@@ -117,3 +117,10 @@ a.link{display:inline-block;min-height:44px;line-height:44px;padding:0 2px}
 #vm-f{display:flex;align-items:center;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#0c211d;flex-wrap:wrap}#vm-f label{flex:1 0 100%;font-size:.95rem;color:#cfe3de}#vm-q{flex:1 1 180px;min-height:50px;border-radius:12px;border:2px solid #7f9a92;background:#04110f;color:#fff;padding:0 14px;font-size:1.05rem}#vm .second{background:none;color:#fff;border-color:#7f9a92}#vm input:focus-visible,#vm .second:focus-visible{outline-color:#ffe27a}
 #b-talk{display:none;width:100%;min-height:64px;font-size:1.2rem;margin-bottom:12px}.nomap #b-talk{display:flex}
 @media(prefers-reduced-motion:reduce){#vm .ring{animation:none!important}}
+
+/* what the AI understood: the sentence with its words marked */
+.ai{margin:12px 0 4px}.ai .aiw{display:flex;flex-wrap:wrap;gap:6px 7px;align-items:flex-start;font-size:1.12rem;line-height:1.35}.ai .aiw>span{padding-block:3px}
+.ai mark{color:#04110f;font-weight:700;border-radius:8px;padding:3px 9px 4px;text-align:center}.ai mark small{color:#04110f;font-size:.78rem;font-weight:600;line-height:1.2}
+.ai .k-to{background:#8fe3d6}.ai .k-from{background:#ffe27a}.ai .k-time{background:#c9d4ff}.ai .k-kind{background:#ffc9a8}.ai .aib{display:block;margin-top:7px;font-size:.92rem;color:var(--dim)}
+#vm .ai{margin:0;padding:4px 20px 18px;display:flex;flex-direction:column;align-items:center;color:#fff}#vm .ai[hidden]{display:none}#vm .ai .aiw{justify-content:center;font-size:clamp(1.05rem,2.8vmin,1.5rem);max-width:46ch}#vm .ai .aib{color:#cfe3de}
+#vm[data-state=ear] .lv .ring{animation:none;box-shadow:0 0 0 calc(10px + 46px*var(--lv,.1)) #ffe27a40;transition:box-shadow .09s linear}#vm[data-state=wait] .ring{opacity:.55}
