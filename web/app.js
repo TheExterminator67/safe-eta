@@ -444,9 +444,9 @@
     if (MOBILE[st.age]) { w.push('step-free'); }
     return 'Planning for: ' + w.join(', ') + '.';
   }
-  function saveProfile() { try { sessionStorage.setItem('safeeta-profile', JSON.stringify({ age: st.age, sens: st.sens, needs: st.needs })); } catch (e) { /* none */ } }
+  function saveProfile() { try { sessionStorage.setItem('safeeta-profile', JSON.stringify({ age: st.age, sens: st.sens, needs: st.needs, notes: st.notes || [] })); } catch (e) { /* none */ } }
   function loadProfile() {
-    try { var p = JSON.parse(sessionStorage.getItem('safeeta-profile') || 'null'); if (p && p.age) { st.age = p.age === 'mobility' ? 'walker' : p.age; st.sens = p.sens; st.needs = Object.assign(st.needs, p.needs || {}); return true; } } catch (e) { /* none */ }
+    try { var p = JSON.parse(sessionStorage.getItem('safeeta-profile') || 'null'); if (p && p.age) { st.age = p.age === 'mobility' ? 'walker' : p.age; st.sens = p.sens; st.needs = Object.assign(st.needs, p.needs || {}); st.notes = p.notes || []; return true; } } catch (e) { /* none */ }
     return false;
   }
   var A11Y_KEYS = ['text', 'contrast', 'font', 'motion', 'simple', 'voice', 'alerts'];
@@ -571,7 +571,7 @@
     if (!!MOBILE[st.age] !== wasMob && st.mode === 'live') { plan(); } else { recompute(); }
   }
   // ================================================================== screens
-  var TITLES = { ask: 'Ask Darb', home: 'Where do you want to go?', pick: 'Choose a place', route: 'Your route is ready', go: 'On your way', needs: 'What helps you?', about: 'About Darb' };
+  var TITLES = { home: 'Where do you want to go?', pick: 'Choose a place', route: 'Your route is ready', go: 'On your way', needs: 'What helps you?', about: 'About Darb' };
   var lastMain = 'home';
   function go(s) { if (location.hash !== '#' + s) { location.hash = s; } else { show(); } }
   function show() {
@@ -581,13 +581,12 @@
     var was = st.screen; st.screen = s;
     $('stage').setAttribute('data-screen', s); $('h1').textContent = TITLES[s];
     document.title = 'DARB \u00B7 ' + TITLES[s];
-    $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === s || (a.getAttribute('data-nav') === 'home' && (s === 'pick' || s === 'route' || s === 'go' || s === 'ask'))); });
+    $$('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === s || (a.getAttribute('data-nav') === 'home' && (s === 'pick' || s === 'route' || s === 'go'))); });
     if (s !== 'pick') { setPicking(null); }
     if (s === 'pick') { renderPlaces(); }
     if (s === 'go') { renderGo(); }
     if (s === 'route' && was === 'go' && 'speechSynthesis' in window) { speechSynthesis.cancel(); }
     if (s === 'home') { renderHome(); }
-    if (s === 'ask' && (!ASK || !$('chat').children.length)) { askStart(); }
     syncControls();
     if (map) { setTimeout(function () { map.invalidateSize(); if (st.res && (s === 'route' || s === 'go')) { scheduleDraw(); } }, 60); }
     if (was && was !== s) { $('h1').focus({ preventScroll: true }); window.scrollTo(0, 0); }
@@ -885,173 +884,192 @@
   }
 
 
-  // ================================================================== Ask Darb: a short, adaptive chat about what the person needs
-  // Rule-based and on-device. It asks about needs, never diagnoses, and understands simple sentences.
-  var ASK = null;
-  function askNew() { ASK = { i: 0, p: { age: null, sens: null, needs: { vision: 0, hearing: false, calm: false, restOften: false, restGap: 0 }, a11y: {}, accept: null }, done: {}, said: [] }; }
-  function A(label, fn, cls) { return { label: label, fn: fn, cls: cls || '' }; }
-  var QS = [
-    { id: 'move', q: 'How do you usually get around outside?', opts: [
-      A('I walk easily', function (p) { p.age = 'adult'; }), A('I walk, but slowly', function (p) { p.age = 'older'; }),
-      A('Cane, crutches or a walker', function (p) { p.age = 'walker'; }), A('Wheelchair', function (p) { p.age = 'wheelchair'; }),
-      A('Someone pushes my wheelchair', function (p) { p.age = 'wheelchair'; }), A('I am planning for a child', function (p) { p.age = 'child'; })] },
-    { id: 'rest', q: function (p) { return p.age === 'wheelchair' ? 'How far can you go before you need to stop and rest?' : 'How far can you walk before you need to sit down?'; }, opts: [
-      A('More than 1 km', function (p) { p.needs.restOften = false; }), A('About 500 metres', function (p) { p.needs.restOften = true; p.needs.restGap = 500; }),
-      A('About 200 metres', function (p) { p.needs.restOften = true; p.needs.restGap = 200; }), A('Less than 100 metres', function (p) { p.needs.restOften = true; p.needs.restGap = 100; })] },
-    { id: 'heat', q: 'How does the heat affect you?', opts: [
-      A('About the same as most people', function (p) { p.sens = 0; }), A('More than most people', function (p) { p.sens = 1; }),
-      A('A lot. I feel unwell quickly in the sun', function (p) { p.sens = 2; })] },
-    { id: 'see', q: 'How do you see the screen?', opts: [
-      A('I see it fine', function () {}), A('Bigger text would help', function (p) { p.a11y.text = 1; }),
-      A('I have low vision', function (p) { p.needs.vision = 1; }), A('I am blind or use a screen reader', function (p) { p.needs.vision = 2; })] },
-    { id: 'hear', q: 'How do you hear?', opts: [
-      A('I hear fine', function () {}), A('I am hard of hearing', function (p) { p.needs.hearing = true; }),
-      A('I am Deaf', function (p) { p.needs.hearing = true; p.a11y.voice = false; })] },
-    { id: 'follow', q: 'What helps you follow directions?', opts: [
-      A('Anything works', function () {}), A('Short, simple steps with few turns', function (p) { p.needs.calm = true; }),
-      A('Hearing them out loud', function (p) { p.a11y.voice = true; }), A('Feeling a vibration at each step', function (p) { p.a11y.alerts = true; })] },
-    { id: 'busy', q: 'Do noise, crowds or moving things on a screen bother you?', opts: [
-      A('No', function () {}), A('Yes, keep things calm', function (p) { p.needs.calm = true; p.a11y.motion = true; })] },
-    { id: 'extra', q: 'How many extra minutes would you walk for a safer, shadier route?', opts: [
-      A('None, fastest is best', function (p) { p.accept = 0; }), A('Up to 5 minutes', function (p) { p.accept = 5; }),
-      A('Up to 10 minutes', function (p) { p.accept = 10; }), A('Up to 15 minutes', function (p) { p.accept = 15; })] }
+  // ================================================================== Talk to Darb: a free-text chatbot, on every screen
+  // People write or say anything. What Darb understands changes the route and the screen at once.
+  // What it cannot act on yet is kept as a note, so no need is lost. Uses Chrome's on-device AI when available, else word rules.
+  st.notes = [];
+  var BOT = { covered: {}, topic: null, open: false, started: false, done: false };
+  var TOPICS = [
+    ['move', 'How do you get around outside? Walking, a stick, crutches, a wheelchair, anything. Tell me in your own words.'],
+    ['rest', 'How far can you go before you need a break?'],
+    ['heat', 'How does the heat or the sun affect you?'],
+    ['see', 'Is there anything about seeing the screen or the street I should know?'],
+    ['hear', 'What about hearing? Should I talk to you, vibrate, or keep everything written?'],
+    ['follow', 'What helps you find your way? Some people like fewer turns, landmarks, or hearing each step out loud.'],
+    ['else', 'Is there anything else that makes going out hard, that I have not asked about?']
   ];
-  function chatAdd(who, html) {
-    var d = document.createElement('div'); d.className = 'msg ' + who;
-    d.innerHTML = who === 'darb' ? '<img src="icon.png" alt=""><div>' + html + '</div>' : html;
-    $('chat').appendChild(d); var rb = d.getBoundingClientRect(); if (rb.bottom > innerHeight - 160 || rb.top < 0) { window.scrollBy(0, rb.bottom - innerHeight + 260); }
+  var UNMET = [
+    [/\b(toilets?|restrooms?|bathrooms?|washrooms?)\b/, 'toilets along the way'], [/\b(pray|musalla|mosque)/, 'places to pray'],
+    [/\b(lifts?|elevators?|escalators?)\b/, 'lifts and elevators'], [/\b(parking|park the car|disabled bay)\b/, 'accessible parking'],
+    [/\b(guide dog|service (dog|animal))\b/, 'places that welcome a guide dog'], [/\b(pharmac|chemist)\b/, 'pharmacies nearby'],
+    [/\b(charg(e|ing) (my )?(chair|wheelchair|scooter))\b/, 'charging for a powered chair'], [/\b(carer|caregiver|companion|someone with me|helper)\b/, 'walking with a carer'],
+    [/\b(wide|narrow) (path|pavement|sidewalk|door)/, 'path width'], [/\b(smooth|uneven|bumpy|sand|gravel|cobble)/, 'smooth ground'],
+    [/\b(sign language|arabic sign|interpreter)\b/, 'sign language'], [/\b(pram|stroller|buggy)\b/, 'routes for a pram'],
+    [/\b(lighting|dark|night|lit)\b/, 'well-lit streets']
+  ];
+  function botSay(html, plain) {
+    var d = document.createElement('div'); d.className = 'bm d'; d.innerHTML = html; $('bot-log').appendChild(d); $('bot-log').scrollTop = 1e6;
+    if (st.a11y.voice) { say(plain || d.textContent); }
     return d;
   }
-  function darbSays(text, html) { chatAdd('darb', html || esc(text)); if (st.a11y.voice || (ASK && ASK.p.needs.vision === 2)) { say(text); } }
-  function askStart() {
-    askNew(); $('chat').innerHTML = ''; $('answers').innerHTML = '';
-    darbSays('Hi, I am Darb. I will ask a few short questions so I can find walks that suit you. Tap an answer, type, or speak. You can skip any question.');
-    setTimeout(askNext, 350);
+  function botYou(t) { var d = document.createElement('div'); d.className = 'bm u'; d.textContent = t; $('bot-log').appendChild(d); $('bot-log').scrollTop = 1e6; }
+  function nextTopic() { for (var k = 0; k < TOPICS.length; k++) { if (!BOT.covered[TOPICS[k][0]]) { return TOPICS[k]; } } return null; }
+  function botOpen(open) {
+    BOT.open = open; $('bot').hidden = !open; $('fab').setAttribute('aria-expanded', String(open));
+    if (open) {
+      if (!BOT.started) { BOT.started = true; botSay('Hi, I am Darb. Tell me in your own words what makes walking outside hard for you, or for the person you are planning for. Anything at all. I will change your route and the app to fit.'); BOT.topic = null; }
+      setTimeout(function () { $('bot-text').focus(); }, 50);
+    } else { $('fab').focus(); }
   }
-  function askNext() {
-    while (ASK.i < QS.length && ASK.done[QS[ASK.i].id]) { ASK.i++; }
-    if (ASK.i >= QS.length) { askSummary(); return; }
-    var q = QS[ASK.i], text = typeof q.q === 'function' ? q.q(ASK.p) : q.q;
-    darbSays(text + ' (' + (ASK.i + 1) + ' of ' + QS.length + ')', esc(text) + '<small>Question ' + (ASK.i + 1) + ' of ' + QS.length + '</small>');
-    $('answers').innerHTML = q.opts.map(function (o, k) { return '<button type="button" class="ans" data-ans="' + k + '">' + esc(o.label) + '</button>'; }).join('') + '<button type="button" class="ans ans-skip" data-ans="skip">Skip this question</button>';
-    $$('[data-ans]').forEach(function (b) { b.onclick = function () {
-      var k = b.getAttribute('data-ans');
-      if (k === 'skip') { chatAdd('you', 'Skip'); } else { var o = q.opts[+k]; chatAdd('you', esc(o.label)); o.fn(ASK.p); }
-      ASK.done[q.id] = true; ASK.i++; $('answers').innerHTML = ''; setTimeout(askNext, 250);
-    }; });
-    var f = document.querySelector('[data-ans]'); if (f && st.screen === 'ask') { f.focus({ preventScroll: true }); }
+  // on-device AI (Chrome's built-in model), only if already available on this computer
+  var SYS = 'You help a walking-route app for Abu Dhabi understand what a person needs. Read their message and reply ONLY with JSON, no other text: ' +
+    '{"mobility":"walk|slow|aid|wheelchair|child|null","heat":0|1|2|null,"rest_metres":number|null,"vision":0|1|2|null,"hearing":true|null,"simple_route":true|null,"spoken":true|null,"vibration":true|null,"bigger_text":true|null,"calm":true|null,"other_needs":["short phrase"]}. ' +
+    'aid = cane, crutches, walker or anything that makes stairs hard. heat 2 = heat affects them a lot. vision 1 = low vision, 2 = blind. other_needs = needs the fields above do not cover. Use null when not mentioned. Never guess a diagnosis.';
+  function aiSession() {
+    if (aiSession.p) { return aiSession.p; }
+    aiSession.p = (function () {
+      try { var LM = self.LanguageModel; if (!LM || !LM.availability) { return Promise.resolve(null); }
+        return LM.availability().then(function (a) { if (a !== 'available') { return null; } return LM.create({ initialPrompts: [{ role: 'system', content: SYS }] }); }).catch(function () { return null; });
+      } catch (e) { return Promise.resolve(null); }
+    })();
+    return aiSession.p;
   }
-  // understand a sentence in the person's own words
-  function askUnderstand(text) {
-    var t = text.toLowerCase(), got = [], p = ASK.p, cur = QS[ASK.i] ? QS[ASK.i].id : null;
-    function add(id, label, fn) { fn(p); ASK.done[id] = true; got.push(label); }
-    if (/^(skip|pass|next|no idea|not sure)\b/.test(t)) { if (cur) { ASK.done[cur] = true; } return ['skip'];
-    }
-    var r = window.SafeHealth ? window.SafeHealth.read(text) : { found: [] };
-    r.found.forEach(function (f) {
-      var s = f.set;
-      if (s.age) { add('move', s.age === 'wheelchair' ? 'you use a wheelchair' : (s.age === 'walker' ? 'you use a cane or walker' : 'you walk slowly'), function () { p.age = s.age; }); }
-      if (s.sens !== undefined) { add('heat', s.sens === 2 ? 'heat affects you a lot' : 'heat affects you more than most', function () { p.sens = Math.max(p.sens || 0, s.sens); }); }
-      if (s.vision) { add('see', s.vision === 2 ? 'you are blind or use a screen reader' : 'you have low vision', function () { p.needs.vision = s.vision; }); }
-      if (s.hearing) { add('hear', 'you are Deaf or hard of hearing', function () { p.needs.hearing = true; }); }
-      if (s.calm) { add('follow', 'you prefer simple steps', function () { p.needs.calm = true; }); }
-      if (s.restOften) { add('rest', 'you need to rest often', function () { p.needs.restOften = true; p.needs.restGap = s.restGap || 200; }); }
-      if (s.motion) { add('busy', 'no moving parts on screen', function () { p.a11y.motion = true; }); }
+  function aiRead(text) {
+    return aiSession().then(function (s) {
+      if (!s) { return null; }
+      return Promise.race([s.prompt(text), new Promise(function (r) { setTimeout(function () { r(null); }, 12000); })]).then(function (out) {
+        if (!out) { return null; } var m = /\{[\s\S]*\}/.exec(out); if (!m) { return null; } try { return JSON.parse(m[0]); } catch (e) { return null; }
+      }, function () { return null; });
+    });
+  }
+  // apply one understood need to the live settings; returns a plain sentence of what changed
+  var ch = null;
+  function setAge(a, why) { if (st.age !== a) { st.age = a; ch.push(why); } BOT.covered.move = true; }
+  function setSens(v, why) { if (st.sens < v || (v === 0 && st.sens !== 0)) { st.sens = v; ch.push(why); } BOT.covered.heat = true; }
+  function setRest(m, why) { st.needs.restOften = true; st.needs.restGap = m; ch.push(why); BOT.covered.rest = true; }
+  function setNeed(k, v, why, topic) { if (st.needs[k] !== v) { st.needs[k] = v; ch.push(why); } if (topic) { BOT.covered[topic] = true; } }
+  function setA11y(k, v, why, topic) { if (st.a11y[k] !== v) { st.a11y[k] = v; delete st.auto[k]; ch.push(why); } if (topic) { BOT.covered[topic] = true; } }
+  function rulesRead(text) {
+    var t = text.toLowerCase(), r = window.SafeHealth ? window.SafeHealth.read(text) : { found: [] };
+    r.found.forEach(function (f) { var s = f.set;
+      if (s.age === 'wheelchair') { setAge('wheelchair', 'routes without stairs, for a wheelchair'); }
+      else if (s.age === 'walker') { setAge('walker', 'routes without stairs, a slower pace and more rest'); }
+      else if (s.age === 'older') { setAge('older', 'a slower walking pace'); }
+      if (s.sens !== undefined) { setSens(s.sens, s.sens === 2 ? 'shade counts a lot more' : 'shade counts more'); }
+      if (s.restOften) { setRest(s.restGap || 200, 'a place to rest about every ' + (s.restGap || 200) + ' m'); }
+      if (s.vision) { setNeed('vision', s.vision, s.vision === 2 ? 'spoken step-by-step directions and the biggest text' : 'large text, high contrast and spoken directions', 'see'); }
+      if (s.hearing) { setNeed('hearing', true, 'written and vibration alerts, nothing needs sound', 'hear'); }
+      if (s.calm) { setNeed('calm', true, 'simple routes with fewer turns', 'follow'); }
+      if (s.motion) { setA11y('motion', true, 'nothing moving on the screen'); }
     });
     var m = /(\d{2,4})\s*(m|metres|meters|meter|metre)\b/.exec(t), km = /(\d+(?:\.\d+)?)\s*(km|kilomet)/.exec(t);
-    if (m && !ASK.done.rest) { var g = Math.max(80, Math.min(600, +m[1])); add('rest', 'you rest about every ' + g + ' m', function () { p.needs.restOften = true; p.needs.restGap = g; }); }
-    else if (km && +km[1] >= 1 && !ASK.done.rest) { add('rest', 'you can go 1 km or more', function () { p.needs.restOften = false; }); }
-    if (!ASK.done.move) {
-      if (/\b(walk (fine|easily|ok|okay|well)|no problem walking|i'?m fit)\b/.test(t)) { add('move', 'you walk easily', function () { p.age = 'adult'; }); }
-      else if (/\b(slow|elderly|older|old age|grand(ma|pa|mother|father)|my (mum|mom|dad|father|mother))\b/.test(t)) { add('move', 'you walk slowly', function () { p.age = 'older'; }); }
-      else if (/\b(stairs|steps|kerbs?|curbs?)\b/.test(t) && /(can'?t|cannot|hard|difficult|avoid|no)\b/.test(t)) { add('move', 'you need routes without stairs', function () { p.age = 'walker'; }); }
-      else if (/\b(child|kid|son|daughter)\b/.test(t)) { add('move', 'you are planning for a child', function () { p.age = 'child'; }); }
-    }
-    if (!ASK.done.rest && /\b(tired|exhausted|out of breath|sit down|need (a )?rest|breaks?)\b/.test(t)) { add('rest', 'you need to rest often', function () { p.needs.restOften = true; p.needs.restGap = p.needs.restGap || 200; }); }
-    if (!ASK.done.heat && /\b(heat|hot|sun|summer)\b/.test(t) && /\b(bad|hate|faint|dizzy|sick|unwell|hard|struggle|a lot|can'?t)\b/.test(t)) { add('heat', 'heat affects you a lot', function () { p.sens = 2; }); }
-    if (!ASK.done.see && /\b(bigger|larger|big) (text|letters|font)|can'?t read|small text\b/.test(t)) { add('see', 'bigger text helps you', function () { p.a11y.text = 1; }); }
-    if (!ASK.done.see && /\b(screen ?reader|voiceover|talkback)\b/.test(t)) { add('see', 'you use a screen reader', function () { p.needs.vision = 2; }); }
-    if (!ASK.done.busy && /\b(noise|noisy|crowd|crowds|busy|overwhelm|flashing|anxious)\b/.test(t)) { add('busy', 'you prefer calm', function () { p.needs.calm = true; p.a11y.motion = true; }); }
-    if (!ASK.done.follow && /\b(landmarks?|simple|confus|get lost|easily lost)\b/.test(t)) { add('follow', 'you prefer simple steps', function () { p.needs.calm = true; }); }
-    if (!ASK.done.follow && /\b(vibrat|buzz)\b/.test(t)) { add('follow', 'you want vibration alerts', function () { p.a11y.alerts = true; }); }
-    if (!ASK.done.follow && /\b(out loud|read (it )?to me|spoken|voice|hear (the )?directions)\b/.test(t)) { add('follow', 'you want spoken directions', function () { p.a11y.voice = true; }); }
-    var mins = /(\d{1,2})\s*(min|minute)/.exec(t);
-    if (!ASK.done.extra && mins) { var x = Math.min(20, +mins[1]); add('extra', 'up to ' + x + ' extra minutes', function () { p.accept = x; }); }
-    // plain yes / no / fine for the current question
-    if (!got.length && cur && !ASK.done[cur]) {
-      var q = QS[ASK.i];
-      if (/^(no|nope|not really|fine|i'?m fine|ok|okay|normal|none)\b/.test(t)) { q.opts[0].fn(p); ASK.done[cur] = true; got.push(q.opts[0].label); }
-      else if (/^(yes|yeah|yep|a lot|definitely)\b/.test(t) && q.opts.length === 2) { q.opts[1].fn(p); ASK.done[cur] = true; got.push(q.opts[1].label); }
-    }
-    return got;
+    if (m) { var g = Math.max(80, Math.min(600, +m[1])); setRest(g, 'a place to rest about every ' + g + ' m'); }
+    else if (km && +km[1] >= 1) { if (st.needs.restOften) { st.needs.restOften = false; ch.push('no extra rest stops'); } BOT.covered.rest = true; }
+    if (/\b(walk (fine|easily|ok|okay|well)|no problem walking|i'?m fit|healthy)\b/.test(t)) { setAge('adult', 'a normal walking pace'); }
+    if (/\b(stick|canes?|crutch|walker|rollator|zimmer|walking frame|walking aid)/.test(t) && !/white cane/.test(t) && st.age !== 'wheelchair') { setAge('walker', 'routes without stairs, a slower pace and more rest'); }
+    if (/\b(wheel ?chair|scooter)/.test(t)) { setAge('wheelchair', 'routes without stairs, for a wheelchair'); }
+    if (/\b(slow(ly)?|elderly|older|old age|grand(ma|pa|mother|father)|my (mum|mom|dad|father|mother)|years? old|aged? \d)/.test(t) && !MOBILE[st.age]) { setAge('older', 'a slower walking pace'); }
+    if (/\b(stairs|steps|kerbs?|curbs?|ramps?)\b/.test(t) && !MOBILE[st.age]) { setAge('walker', 'routes without stairs'); }
+    if (/\b(child|kid|son|daughter|baby|toddler)\b/.test(t) && !/\b(my (son|daughter) (is|uses)|grand)/.test(t)) { setAge('child', 'a child\u2019s pace'); }
+    if (/\b(tired|exhausted|out of breath|breathless|sit down|need (a )?(rest|break)|breaks?|weak|fatigue)\b/.test(t) && !st.needs.restOften) { setRest(200, 'a place to rest about every 200 m'); }
+    if (/\b(heat|hot|sun|summer|sweat)/.test(t) && /\b(bad|hate|faint|dizzy|sick|unwell|hard|struggle|a lot|can'?t|headache|burn)/.test(t)) { setSens(2, 'shade counts a lot more'); }
+    if (/\b(pregnan|expecting a baby)/.test(t)) { setSens(2, 'shade counts a lot more'); if (!st.needs.restOften) { setRest(300, 'a place to rest about every 300 m'); } }
+    if (/(bigger|larger|big) (text|letters|font|writing)|can'?t read|small text|glasses/.test(t)) { setA11y('text', 1, 'bigger text', 'see'); }
+    if (/\b(screen ?reader|voiceover|talkback)\b/.test(t)) { setNeed('vision', 2, 'spoken step-by-step directions and the biggest text', 'see'); }
+    if (/\b(noise|noisy|too loud|crowd|busy|overwhelm|flashing|anxious|anxiety|panic)/.test(t)) { setNeed('calm', true, 'calmer, simpler routes', 'follow'); setA11y('motion', true, 'nothing moving on the screen'); }
+    if (/\b(landmark|simple|confus|get lost|gets lost|lost easily|forget|memory|dyslex|reading is hard|junction)/.test(t)) { setNeed('calm', true, 'simple routes with fewer turns', 'follow'); }
+    if (/\b(vibrat|buzz)/.test(t)) { setA11y('alerts', true, 'a vibration at each step', 'follow'); }
+    if (/\b(out loud|read (it |them )?(out |to me)|spoken|voice|talk to me|hear (the )?directions|audio)\b/.test(t) && !/\b(no|don'?t|not) (talk|voice|sound)/.test(t)) { setA11y('voice', true, 'directions read out loud', 'follow'); }
+    if (/\b(don'?t|no|not) (talk|speak|voice|sound)/.test(t)) { setA11y('voice', false, 'no voice, everything written', 'hear'); }
+    if (/\b(contrast|colou?r ?blind|hard to see colou?rs?)\b/.test(t)) { setA11y('contrast', true, 'high contrast', 'see'); }
+    var mins = /(\d{1,2})\s*(more |extra )?(min|minute)/.exec(t); if (mins) { st.accept = Math.min(20, +mins[1]); ch.push('up to ' + st.accept + ' extra minutes for a safer route'); }
+    var notes = []; UNMET.forEach(function (u) { if (u[0].test(t)) { notes.push(u[1]); } });
+    return notes;
   }
-  function askFree(text) {
-    text = (text || '').trim(); if (!text || !ASK) { return; }
-    chatAdd('you', esc(text)); $('ask-in').value = '';
-    if (ASK.i >= QS.length) { darbSays('Thanks. Tap "Use these settings" to finish, or "Start again".'); return; }
-    var got = askUnderstand(text);
-    if (got[0] === 'skip') { ASK.i++; $('answers').innerHTML = ''; setTimeout(askNext, 250); return; }
-    if (!got.length) { darbSays('Sorry, I did not understand that. You can tap one of the answers, or say it another way.'); return; }
-    darbSays('Got it: ' + got.join(', ') + '.');
-    $('answers').innerHTML = ''; setTimeout(askNext, 400);
+  function aiApply(j) {
+    var notes = [];
+    if (!j) { return notes; }
+    var mob = { walk: ['adult', 'a normal walking pace'], slow: ['older', 'a slower walking pace'], aid: ['walker', 'routes without stairs, a slower pace and more rest'], wheelchair: ['wheelchair', 'routes without stairs, for a wheelchair'], child: ['child', 'a child\u2019s pace'] }[j.mobility];
+    if (mob) { setAge(mob[0], mob[1]); }
+    if (j.heat === 0 || j.heat === 1 || j.heat === 2) { setSens(j.heat, ['heat counts normally', 'shade counts more', 'shade counts a lot more'][j.heat]); }
+    if (typeof j.rest_metres === 'number' && j.rest_metres > 0) { var g = Math.max(80, Math.min(600, j.rest_metres)); setRest(g, 'a place to rest about every ' + r0(g) + ' m'); }
+    if (j.vision === 1 || j.vision === 2) { setNeed('vision', j.vision, j.vision === 2 ? 'spoken step-by-step directions and the biggest text' : 'large text, high contrast and spoken directions', 'see'); }
+    if (j.hearing === true) { setNeed('hearing', true, 'written and vibration alerts, nothing needs sound', 'hear'); }
+    if (j.simple_route === true || j.calm === true) { setNeed('calm', true, 'simple routes with fewer turns', 'follow'); }
+    if (j.spoken === true) { setA11y('voice', true, 'directions read out loud', 'follow'); }
+    if (j.vibration === true) { setA11y('alerts', true, 'a vibration at each step', 'follow'); }
+    if (j.bigger_text === true) { setA11y('text', 1, 'bigger text', 'see'); }
+    (j.other_needs || []).forEach(function (n) { if (typeof n === 'string' && n.length < 80) { notes.push(n); } });
+    return notes;
   }
-  var AGE_SAY = { adult: 'Walks easily: normal pace', older: 'Walks slowly: slower pace, more shade', walker: 'Cane or walker: no stairs, slower pace, rest often', wheelchair: 'Wheelchair: no stairs, rest places matter more', child: 'Child: child pace, with an adult' };
-  function askPlan() {
-    var p = ASK.p, n = p.needs, out = [];
-    if (p.age) { out.push(AGE_SAY[p.age]); }
-    if (p.sens !== null) { out.push(['Heat counts normally', 'Heat counts more than usual', 'Heat counts a lot: shade comes first'][p.sens]); }
-    if (n.restOften) { out.push('Rest places about every ' + n.restGap + ' m'); }
-    if (n.vision === 2) { out.push('Spoken step-by-step directions, biggest text'); } else if (n.vision === 1) { out.push('Large text, high contrast, spoken directions'); } else if (p.a11y.text) { out.push('Bigger text'); }
-    if (n.hearing) { out.push('Written and vibration alerts, nothing depends on sound'); }
-    if (n.calm) { out.push('Simple routes with fewer turns, fewer buttons'); }
-    if (p.a11y.voice && !n.vision) { out.push('Directions read out loud'); }
-    if (p.a11y.alerts && !n.hearing) { out.push('A vibration at each step'); }
-    if (p.a11y.motion) { out.push('No moving parts on screen'); }
-    if (p.accept !== null) { out.push(p.accept ? 'Up to ' + p.accept + ' extra minutes for a safer route' : 'Fastest route unless the heat is dangerous'); }
-    return out;
+  function isNo(t) { return /^(no|nope|nothing|none|not really|i'?m (fine|ok|okay)|fine|it'?s fine|no problem|all good|nah)\b/.test(t); }
+  function isDone(t) { return /\b(that'?s (all|it)|that is all|nothing else|i'?m done|done|finished|no more)\b/.test(t); }
+  function isSmall(t) { return /^(hi|hello|hey|salam|assalam|thanks|thank you|ok|okay|cool|great|yes|yeah|sure)[.! ]*$/.test(t); }
+  function botHandle(text) {
+    text = (text || '').trim(); if (!text) { return; }
+    botYou(text); $('bot-text').value = '';
+    var t = text.toLowerCase(), wasMob = !!MOBILE[st.age];
+    if (/^(start again|reset|restart)\b/.test(t)) { BOT.covered = {}; BOT.done = false; st.notes = []; renderNotes(); botSay('OK, let us start again. Tell me what makes walking hard for you.'); return; }
+    var typing = botSay('Thinking...'); typing.classList.add('typing');
+    ch = [];
+    var notes = rulesRead(text);
+    aiRead(text).then(function (j) {
+      ch = ch || [];
+      notes = notes.concat(aiApply(j));
+      typing.remove();
+      if (j) { $('bot-mode').textContent = 'Smart mode: Chrome on-device AI'; }
+      var changes = ch.filter(function (x, i) { return ch.indexOf(x) === i; }); ch = null;
+      var cur = BOT.topic;
+      if (cur && cur !== 'else' && !isSmall(t)) { BOT.covered[cur] = true; }
+      if (isDone(t)) { TOPICS.forEach(function (x) { BOT.covered[x[0]] = true; }); }
+      var unknown = !changes.length && !notes.length && !isNo(t) && !isDone(t) && !isSmall(t);
+      if (unknown) { notes.push(text.length > 140 ? text.slice(0, 137) + '...' : text); }
+      notes.forEach(function (n) { if (st.notes.indexOf(n) < 0) { st.notes.push(n); } });
+      if (cur === 'else' && !isNo(t)) { /* stay open for more */ } else if (cur === 'else') { BOT.covered.else = true; }
+      var h = '';
+      if (changes.length) { h += 'Thank you. I have changed Darb for you:<ul>' + changes.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>'; }
+      if (notes.length) { h += (changes.length ? '' : 'Thank you for telling me. ') + 'I cannot plan for ' + (unknown ? 'that' : esc(notes.join(' and '))) + ' yet, but I have saved it with your needs so it is not forgotten.'; }
+      if (!h) { h = isSmall(t) ? 'Hello! ' : (isDone(t) ? 'Thank you.' : 'OK.'); }
+      var nx = nextTopic(); BOT.topic = nx ? nx[0] : null;
+      if (nx) { h += '<br><br>' + esc(nx[0] === 'else' && BOT.askedElse ? 'Anything else? Or say "that is all".' : nx[1]); if (nx[0] === 'else') { BOT.askedElse = true; } }
+      else if (!BOT.done) { BOT.done = true; h += '<br><br>' + summaryHtml() + 'You can keep telling me things at any time.'; }
+      botSay(h);
+      if (changes.length) { applyNeedsToDisplay(); applyA11y(); st.ex = -1; changed(wasMob); }
+      renderNotes(); saveProfile();
+    });
   }
-  function askSummary() {
-    var items = askPlan();
-    darbSays('Thank you. Here is how I will plan your walks. ' + items.join('. ') + '.', 'Thank you. Here is how I will plan your walks:<ul>' + (items.length ? items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') : '<li>The standard settings</li>') + '</ul>');
-    $('answers').innerHTML = '<button type="button" class="ans main" id="ask-apply">Use these settings</button><button type="button" class="ans" id="ask-edit">Change something</button><button type="button" class="ans ans-skip" id="ask-again">Start again</button>';
-    $('ask-apply').onclick = askApply; $('ask-edit').onclick = function () { askApply(true); go('needs'); }; $('ask-again').onclick = askStart;
-    $('ask-apply').focus({ preventScroll: true });
+  function summaryHtml() {
+    var n = needSummary().replace(/^Planning for: /, '').replace(/\.$/, '');
+    return 'Here is what I know: ' + esc(n) + '.' + (st.notes.length ? ' Also saved: ' + esc(st.notes.join('; ')) + '.' : '') + '<br><br>';
   }
-  function askApply(quiet) {
-    var p = ASK.p, wasMob = !!MOBILE[st.age];
-    if (p.age) { st.age = p.age; }
-    if (p.sens !== null) { st.sens = p.sens; }
-    st.needs = Object.assign({}, p.needs);
-    if (p.accept !== null) { st.accept = p.accept; }
-    applyNeedsToDisplay();
-    Object.keys(p.a11y).forEach(function (k) { st.a11y[k] = p.a11y[k]; delete st.auto[k]; });
-    applyA11y(); st.ex = -1;
-    $('t-ask-sub').textContent = 'Set up for you. Ask again any time';
-    if (quiet === true) { changed(wasMob); return; }
-    darbSays('All set. Now tell me where you want to go.');
-    changed(wasMob);
-    setTimeout(function () { go(st.res ? 'route' : 'home'); toast('Darb is set up for you.'); }, 900);
+  function renderNotes() {
+    var box = $('notes-box'); box.hidden = !st.notes.length;
+    $('notes-list').innerHTML = st.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
   }
-  function bindAsk() {
-    $('ask-form').onsubmit = function (e) { e.preventDefault(); askFree($('ask-in').value); };
-    $('ask-restart').onclick = askStart;
-    $('ask-mic').onclick = function () {
-      var SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $('ask-mic');
-      if (!SR) { toast('This browser cannot listen. Type your answer instead.', { err: true }); $('ask-in').focus(); return; }
+  function bindBot() {
+    $('fab').onclick = function () { botOpen(true); };
+    $('bot-x').onclick = function () { botOpen(false); };
+    $('bot-form').onsubmit = function (e) { e.preventDefault(); botHandle($('bot-text').value); };
+    $('bot-text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); botHandle($('bot-text').value); } else if (e.key === 'Escape') { botOpen(false); } });
+    $('bot').addEventListener('keydown', function (e) { if (e.key === 'Escape') { botOpen(false); } });
+    $('bot-mic').onclick = function () {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $('bot-mic');
+      if (!SR) { toast('This browser cannot listen. Please type instead.', { err: true }); $('bot-text').focus(); return; }
       var rec = new SR(); rec.lang = 'en-US'; b.classList.add('listening');
-      rec.onresult = function (e) { askFree(e.results[0][0].transcript); };
-      rec.onerror = function () { toast('I did not catch that. Try again or type it.', { err: true }); };
+      rec.onresult = function (e) { botHandle(e.results[0][0].transcript); };
+      rec.onerror = function () { toast('I did not catch that. Try again, or type it.', { err: true }); };
       rec.onend = function () { b.classList.remove('listening'); };
       try { rec.start(); } catch (x) { rec.onend(); }
     };
+    aiSession().then(function (s) { $('bot-mode').textContent = s ? 'Smart mode: Chrome on-device AI' : 'Tell me anything, in your own words'; });
   }
 
   // ================================================================== start
   function init() {
-    initMap(); bindUI(); bindAsk();
+    initMap(); bindUI(); bindBot();
     var had = loadProfile(); loadA11y(); bindHealth();
     if (!had) { applyNeedsToDisplay(); }
-    syncControls(); loadWx(); show();
+    syncControls(); renderNotes(); loadWx(); show();
     window.__darb = { st: st, compute: compute, startExample: startExample, health: applyHealth, setPlace: setPlace };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
