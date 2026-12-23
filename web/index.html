@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0B5F5A"><link rel="manifest" href="manifest.webmanifest">
 <script>(function(){var h=location.hash;if(/^#(home|pick|route|go|needs|about|try-\d|help-\w+|tell|voice)$/.test(h)){location.replace('app.html'+h);return}var d=document.documentElement,t,a={};try{t=localStorage.getItem('darb-theme');a=JSON.parse(localStorage.getItem('darb-a11y')||'{}')}catch(e){}d.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.className='js'+(a.motion||matchMedia('(prefers-reduced-motion:reduce)').matches?' still':'')+(a.contrast?' hc':'')+(a.text?' big':'')+(a.font?' rf':'')})()</script>
 <link rel="preload" href="vendor/fonts/alexandria-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts.css?v=55"><link rel="stylesheet" href="landing.css?v=55">
+<link rel="stylesheet" href="fonts.css?v=56"><link rel="stylesheet" href="landing.css?v=56">
 <link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 </head>
 <body>
@@ -96,7 +96,7 @@
     <h2>How it works</h2>
     <svg class="rope" id="rope" viewBox="0 0 200 1200" preserveAspectRatio="none" aria-hidden="true"><path class="r0" d="M100 0C100 120 20 160 20 300S180 480 180 620 20 800 20 940 100 1080 100 1200"/><path class="rx" id="ropep" pathLength="1" d="M100 0C100 120 20 160 20 300S180 480 180 620 20 800 20 940 100 1080 100 1200"/></svg>
     <ol>
-      <li><h3>It reads the city</h3><p>Every mapped street, footpath, crossing and building in central Abu Dhabi: <span id="c-st">29,451</span> streets and paths and <span id="c-bl">22,989</span> buildings.</p></li>
+      <li><h3>It reads the city</h3><p>Every mapped street, footpath, crossing and building on most of Abu Dhabi island, and parts of Yas, Saadiyat and Masdar City: <span id="c-st">38,957</span> streets and paths and <span id="c-bl">34,956</span> buildings.</p></li>
       <li><h3>It casts the shadows</h3><p>DARB works out where the sun is at that hour, and which side of each street the buildings shade.</p></li>
       <li><h3>It weighs the walk for you</h3><p>Our own route finder trades a little distance for a lot of shade, using your pace, your rests, and how heat affects you.</p></li>
     </ol>
@@ -120,7 +120,7 @@
 
 <div class="at" id="faq"></div>
 <section class="sheet sand" data-sheet>
-  <div class="in faq"><h2>Questions</h2><div class="fq"><details><summary>How is this different from Google Maps?<span class="pm" aria-hidden="true"></span></summary><div><p>Most map apps compare routes by time and distance. DARB compares them by minutes in the sun, places to rest and stairs, and it changes both the route and the screen to fit the person walking.</p></div></details><details><summary>Is the data real?<span class="pm" aria-hidden="true"></span></summary><div><p>The streets, buildings, trees and rest places are real, from OpenStreetMap. The sun&rsquo;s position is calculated for the exact place, day and hour. Building heights that are missing from the map are assumed to be 12 metres, so shade is a good estimate and not a measurement.</p></div></details><details><summary>Did real people test it?<span class="pm" aria-hidden="true"></span></summary><div><p>Not yet. The 600 walks were done by a computer on real streets. Testing with People of Determination is our next step.</p></div></details><details><summary>Do I have to share my medical information?<span class="pm" aria-hidden="true"></span></summary><div><p>No. DARB asks what helps you, not what your condition is. If you choose to use a health document, it is read on your own device and is never uploaded.</p></div></details><details><summary>What can it not do yet?<span class="pm" aria-hidden="true"></span></summary><div><p>Kerbs, ramps and some stairs in Abu Dhabi are not on the map yet, so DARB avoids the stairs it knows about but cannot promise a step-free walk. It also does not know if a caf&eacute; or mall is open.</p></div></details><details><summary>Does it need internet?<span class="pm" aria-hidden="true"></span></summary><div><p>Only the first time. The walking map of central Abu Dhabi can be saved on your device, and routes and directions then work offline.</p></div></details></div></div>
+  <div class="in faq"><h2>Questions</h2><div class="fq"><details><summary>How is this different from Google Maps?<span class="pm" aria-hidden="true"></span></summary><div><p>Most map apps compare routes by time and distance. DARB compares them by minutes in the sun, places to rest and stairs, and it changes both the route and the screen to fit the person walking.</p></div></details><details><summary>Is the data real?<span class="pm" aria-hidden="true"></span></summary><div><p>The streets, buildings, trees and rest places are real, from OpenStreetMap. The sun&rsquo;s position is calculated for the exact place, day and hour. Building heights that are missing from the map are assumed to be 12 metres, so shade is a good estimate and not a measurement.</p></div></details><details><summary>Did real people test it?<span class="pm" aria-hidden="true"></span></summary><div><p>Not yet. The 600 walks were done by a computer on real streets. Testing with People of Determination is our next step.</p></div></details><details><summary>Do I have to share my medical information?<span class="pm" aria-hidden="true"></span></summary><div><p>No. DARB asks what helps you, not what your condition is. If you choose to use a health document, it is read on your own device and is never uploaded.</p></div></details><details><summary>What can it not do yet?<span class="pm" aria-hidden="true"></span></summary><div><p>Kerbs, ramps and some stairs in Abu Dhabi are not on the map yet, so DARB avoids the stairs it knows about but cannot promise a step-free walk. It also does not know if a caf&eacute; or mall is open.</p></div></details><details><summary>Does it need internet?<span class="pm" aria-hidden="true"></span></summary><div><p>Only the first time. The walking map of Abu Dhabi island can be saved on your device, and routes and directions then work offline.</p></div></details></div></div>
 </section>
 
 <section class="sheet end">
@@ -129,6 +129,6 @@
   <footer>Made for the MBZUAI NextGen Winter 2026 hackathon. Map data &copy; OpenStreetMap contributors. Weather from Open-Meteo.</footer>
 </section>
 </main>
-<script src="logic.js?v=55"></script><script src="walk.js?v=55"></script><script src="streets.js?v=55"></script><script src="landing.js?v=55"></script>
+<script src="logic.js?v=56"></script><script src="walk.js?v=56"></script><script src="streets.js?v=56"></script><script src="landing.js?v=56"></script>
 </body>
 </html>
