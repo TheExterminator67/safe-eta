@@ -361,12 +361,15 @@ const vBones = s => norm(s).replace(/\b(the|al|el|ad|as|ar|street|st)\b/g, '').r
 function vNear(a, b) { if (!a || !b) return 0; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return 1 - d[a.length][b.length] / Math.max(a.length, b.length); }
 const vClean = a => a.replace(/^\s*(please\s+)?(((can|could) you\s+)?(take|walk|bring|guide) me to|i('?d like| want| need) to (go|walk|get) to|(go|walk|get) to|to|my destination is|i am (at|in|near)|i'm (at|in|near)|from|خذني إلى|خذني الى|أريد الذهاب إلى|اريد الذهاب الى|أنا في|انا في|إلى|الى)\s+/i, '').replace(/^\s*the\s+/i, '').replace(/[\s,.]*(please|من فضلك)?[\s.?!]*$/i, '').trim();
 async function vFind(alts) {
+  const same = PLACES.find(p => alts.some(a => (p.n || [p.name]).some(n => norm(n) === norm(vClean(a))))); if (same) return [same];   // the exact name wins
   const old = S.mode; S.mode = 'any'; let l = []; for (const a of alts) { const q = vClean(a); if (q) l = l.concat(search(q)); } S.mode = old;
   if (!l.length) l = alts.flatMap(a => { const q = vBones(vClean(a)); return q.length < 2 ? [] : PLACES.map(p => [p, Math.max(...(p.n || [p.name]).map(n => vNear(q, vBones(n))))]).filter(x => x[1] >= .7); }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   if (!l.length && !small()) l = (await searchAll(vClean(alts[0]), true)) || []; const seen = {}; return l.filter(p => { const k = nm(p); return seen[k] ? false : (seen[k] = 1); }).slice(0, 3);
 }
 const vNum = alts => { const s = norm(alts.join(' ')); return /\b(1|one|won|first)\b|واحد|الاول/.test(s) ? 0 : /\b(2|two|too|second)\b|اثن|الثاني/.test(s) ? 1 : /\b(3|three|third)\b|ثلاث|الثالث/.test(s) ? 2 : -1; };
+const vOnly = alts => alts.every(a => /^(yes|yeah|yep|yup|ok|okay|sure|correct|right|no|nope|start|steps|ready|later|next|here|um+|uh+|نعم|لا|ابدا|جاهز|هنا|التالي)( (please|thanks))?$/.test(norm(a)));   // an answer to a question, not a place
 async function vPick(alts, ok, again) {
+  if (vOnly(alts)) return vAsk(t('vPlace') + ' ' + ((V.asked || '').match(/[^.!?؟]+[.!?؟]*\s*$/) || [''])[0].trim(), V.then);
   vPaint('talk'); $('vm-said').textContent = t('searching'); const l = await vFind(alts); if (!V.on) return; const retry = a => vPick(a, ok, again);
   if (!l.length) return vAsk(t('vNone', { x: vClean(alts[0]) || alts[0] }), retry);
   if (l.length === 1) return vAsk(t('vRight', { x: nm(l[0]) }), a => vAny(a, 'no') ? again() : vAny(a, 'yes') ? ok(l[0]) : retry(a));
@@ -480,5 +483,5 @@ CROP = P.decode(window.DARB_CROP); { const p = store.get('darb-needs', true), h 
 S.minute = nowMin(); S.live = true; S.needs = derive(); try { initMap(); } catch (e) { map = null; console.error(e); } language(store.get('darb-lang') ? 1 : 0); applyNeeds(); show('home', true);
 ready = loadIndex().then(() => { buildPlaces(); if (small()) { S.from = LAND[0]; } paintHome(); if (map && S.screen === 'home') { drawBase(); HOME(); } const m = /^#try-(\d)$/.exec(location.hash); if (m) example([2, 5, 4, 1, 3][+m[1]] || 2); else if (location.hash === '#needs') openNeeds(); else if (location.hash === '#tell') $('b-tell').click(); else if (location.hash === '#voice') vOpen(true); else { const h = /^#help-(\w+)$/.exec(location.hash); if (h && HELP[h[1]] && !S.help[h[1]]) setHelp(h[1], true); } });
 if ('serviceWorker' in navigator && /^http/.test(location.protocol) && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ });
-window.DARB = { S, P, V, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
+window.DARB = { S, P, V, vFind, places: () => PLACES, get res() { return res; }, get nav() { return nav; }, get ctx() { return ctx; }, get src() { return src; }, get ready() { return ready; } };
 }
