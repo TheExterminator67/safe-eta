@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Where Abu Dhabi needs shade and seats first | DARB</title>
 <meta name="description" content="200 simulated walks in central Abu Dhabi show which streets need shade and seats first.">
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="fonts.css?v=57"><link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="planner.css?v=57"><link rel="stylesheet" href="city.css?v=57">
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="fonts.css?v=58"><link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="planner.css?v=58"><link rel="stylesheet" href="city.css?v=58">
 <script>(function(){var l='';try{l=JSON.parse(localStorage.getItem('darb-look')||'""')||localStorage.getItem('darb-theme')||''}catch(e){}if(l)document.documentElement.dataset.look=l})()</script>
 </head>
 <body class="city">
@@ -13,9 +13,9 @@
 <main id="main">
   <h1 data-c="h1"></h1>
   <p class="lead" data-c="lead"></p>
-  <div class="tabs" role="radiogroup" aria-labelledby="t-pick"><span class="sr" id="t-pick" data-c="pick"></span><label><input type="radio" name="v" value="shade" checked><span data-c="shade"></span></label><label><input type="radio" name="v" value="seats"><span data-c="seats"></span></label></div>
+  <div class="tabs" role="radiogroup" aria-labelledby="t-pick"><span class="sr" id="t-pick" data-c="pick"></span><label><input type="radio" name="v" value="shade" checked><span data-c="shade"></span></label><label><input type="radio" name="v" value="seats"><span data-c="seats"></span></label><label><input type="radio" name="v" value="drones"><span data-c="drones"></span></label></div>
   <div class="two">
-    <section aria-live="polite" id="say"><h2 id="big"></h2><p id="sub"></p><div id="ctl"><label for="n" id="n-l"></label><input type="range" id="n" min="0" max="3" step="1" value="2"><output id="n-o" for="n"></output></div></section>
+    <section aria-live="polite" id="say"><p class="tag" id="tag" hidden></p><h2 id="big"></h2><p id="sub"></p><div id="ctl"><label for="n" id="n-l"></label><input type="range" id="n" min="0" max="3" step="1" value="2"><output id="n-o" for="n"></output></div></section>
     <div id="cmap" role="region"></div>
   </div>
   <section><h2 id="t-h"></h2><div class="tw" id="tw" role="region" aria-labelledby="t-h" tabindex="0"><table><thead><tr id="t-hd"></tr></thead><tbody id="t-b"></tbody></table></div></section>
@@ -23,6 +23,6 @@
   <section><h2 data-c="howH"></h2><ul class="real" id="how"></ul></section>
   <p class="note">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
 </main>
-<script src="vendor/leaflet.js"></script><script src="city-data.js?v=57"></script><script src="city.js?v=57"></script>
+<script src="vendor/leaflet.js"></script><script src="city-data.js?v=58"></script><script src="city.js?v=58"></script>
 </body>
 </html>

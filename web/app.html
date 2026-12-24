@@ -7,13 +7,13 @@
 <meta name="claude:search" content="DARB is a walking planner for Abu Dhabi. A person says what helps them, such as wheelchair, blind, low vision, colour blind, deaf or tires easily, types a destination, and compares a shaded walk with the fastest one. It sets limits for sun, rest stops and length, gives spoken or written steps, and works on a map or in text only, in English and Arabic.">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="planner.css?v=57">
+<link rel="stylesheet" href="planner.css?v=58">
 </head>
 <body data-screen="home">
 <button type="button" class="skip" id="b-voice" data-t="bVoice"></button><a class="skip" href="#panel" id="skip-map"><span data-t="skip"></span></a>
 <div id="live" class="sr" role="status" aria-live="polite"></div><div id="flash" aria-hidden="true"></div>
 <div id="vm" role="dialog" aria-modal="true" aria-labelledby="vm-t" data-state="idle" hidden><h2 id="vm-t" class="sr" data-t="vTitle"></h2>
-  <button type="button" id="vm-go"><span class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><b id="vm-state"></b><span id="vm-said"></span><small id="vm-you"></small></button><div id="vm-ai" class="ai" aria-hidden="true" hidden></div>
+  <button type="button" id="vm-go"><span class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></span><b id="vm-state"></b><span id="vm-said"></span><small id="vm-you"></small></button><div id="vm-ai" class="ai" aria-hidden="true" hidden></div><p id="vm-g" aria-hidden="true"><span data-t="vGest"></span><span data-t="vGest2"></span><span data-t="vGest3"></span><span data-t="vGest4"></span><span data-t="vGest5"></span></p>
   <form id="vm-f" autocomplete="off"><label for="vm-q" data-t="vType"></label><input id="vm-q" type="text" enterkeyhint="send"><button type="submit" class="second" data-t="vSend"></button><button type="button" class="second" id="vm-x" data-t="vLeave"></button></form></div>
 
 <header class="bar">
@@ -40,7 +40,7 @@
     </form>
     <p class="from"><span data-t="startAt"></span> <b id="from-name"></b> <button type="button" class="link" id="b-from" data-t="change"></button> <button type="button" class="link" id="b-gps" data-t="myLoc"></button></p>
     <section class="help" aria-labelledby="h-help"><h2 id="h-help" data-t="helpsYou"></h2><p class="hint" data-t="helpsYouP"></p><div class="chips" id="chips"></div><p id="chip-msg" class="chipmsg" hidden></p>
-      <button type="button" class="tellbtn" id="b-tell" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-t="tell"></span></button></section>
+      <div class="tells"><button type="button" class="tellbtn" id="b-tell" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-t="tell"></span></button><button type="button" class="tellbtn" id="b-doc" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 10.500v6M9 13.500h6"/></svg><span data-t="useDoc"></span></button></div></section>
     <div class="quick"><button type="button" class="second" id="b-home"></button><button type="button" class="second" id="b-tap" data-t="tapMap"></button><button type="button" class="second" id="b-ex" aria-expanded="false" aria-controls="ex" data-t="examples"></button></div>
     <ul id="ex" class="ex" hidden></ul>
   </section>
@@ -62,6 +62,7 @@
     <div id="cards" role="radiogroup" aria-labelledby="h-route"></div>
     <p id="trade" class="trade"></p>
     <div id="act"></div>
+    <div id="futwrap" hidden><button type="button" class="tellbtn" id="b-fut" aria-pressed="false" aria-expanded="false" aria-controls="fut"><svg aria-hidden="true" viewBox="0 0 64 64" style="stroke-width:4.500"><path d="M12 12l40 40M52 12L12 52"/><rect x="19" y="19" width="26" height="26" rx="6" fill="currentColor"/><circle cx="12" cy="12" r="9"/><circle cx="52" cy="12" r="9"/><circle cx="12" cy="52" r="9"/><circle cx="52" cy="52" r="9"/></svg><span id="b-fut-t"></span></button><section id="fut" class="futbox" hidden></section></div>
     <div class="links"><button type="button" class="link" id="b-cmp" aria-haspopup="dialog" data-t="compare"></button><button type="button" class="link" id="b-say" data-t="readAloud"></button><button type="button" class="link" id="b-steps" aria-expanded="false" aria-controls="steps" data-t="steps"></button></div>
     <ol id="steps" class="steps" hidden></ol>
   </section>
@@ -69,7 +70,7 @@
   <!-- 3. preview walk -->
   <section id="s-go" aria-labelledby="h-go" hidden>
     <div class="turn"><svg id="arrow" aria-hidden="true" viewBox="0 0 48 48"></svg><div><p id="go-dist"></p><h1 id="h-go" tabindex="-1"></h1><p id="go-then"></p></div></div>
-    <p class="pv" id="g-mode"></p>
+    <p class="pv" id="g-mode"></p><p class="tag" id="g-fut" hidden></p>
     <dl class="stats"><div><dt data-t="arrive"></dt><dd id="g-eta"></dd></div><div><dt data-t="left"></dt><dd id="g-left"></dd></div><div class="wide"><dt data-t="nextRest"></dt><dd id="g-rest"></dd></div></dl>
     <div class="ctl"><button type="button" class="main" id="g-next" data-t="nextStep"></button><button type="button" class="second" id="g-play" aria-pressed="false"></button><button type="button" class="second" id="g-rep" data-t="repeat"></button><button type="button" class="second" id="g-voice" aria-pressed="false"></button><button type="button" class="second" id="g-help" aria-haspopup="dialog" data-t="help"></button><button type="button" class="second" id="g-exit" data-t="exit"></button></div>
     <div class="links"><button type="button" class="link" id="g-gps"></button><button type="button" class="link" id="g-mic" data-t="speakCmd"></button><button type="button" class="link" id="g-share" aria-haspopup="dialog" data-t="share"></button></div><p id="g-msg" class="msg" hidden></p>
@@ -80,6 +81,7 @@
 
 <aside class="mapbox" id="mapbox"><div id="map" role="region" dir="ltr"></div>
   <button type="button" id="b-size" class="second" aria-pressed="false"></button>
+  <button type="button" id="b-fut2" class="second" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 64 64" style="stroke-width:5"><path d="M12 12l40 40M52 12L12 52"/><rect x="19" y="19" width="26" height="26" rx="6" fill="currentColor"/><circle cx="12" cy="12" r="9"/><circle cx="52" cy="12" r="9"/><circle cx="12" cy="52" r="9"/><circle cx="52" cy="52" r="9"/></svg><span data-t="fut2"></span></button>
   <ul class="key" id="key"><li><i class="k-shade"></i><span data-t="kShade"></span></li><li><i class="k-maybe"></i><span data-t="kMaybe"></span></li><li><i class="k-sun"></i><span data-t="kSun"></span></li></ul>
 </aside>
 
@@ -99,7 +101,7 @@
   <fieldset><legend data-t="restT"></legend>
     <label><input type="checkbox" name="bench" id="n-r1" checked><span data-t="r1"></span></label><label><input type="checkbox" name="mall" id="n-r2" checked><span data-t="r2"></span></label><label><input type="checkbox" name="cool" id="n-r3"><span><span data-t="r3"></span><small data-t="r3n"></small></span></label>
   </fieldset>
-  <details><summary data-t="lookT"></summary><div class="set">
+  <details><summary data-t="lookT"></summary><div class="set"><p class="hint" data-t="follows"></p>
     <label><input type="checkbox" name="nomap" id="n-nomap"><span data-t="nomap"></span></label><label><input type="checkbox" name="voice" id="n-voice"><span><span data-t="voice"></span><small data-t="voiceN"></small></span></label><label><input type="checkbox" name="big" id="n-big"><span data-t="big"></span></label><label><input type="checkbox" name="hc" id="n-hc"><span data-t="hc"></span></label><label><input type="checkbox" name="still" id="n-still"><span data-t="still"></span></label><label><input type="checkbox" name="cb" id="n-cb"><span data-t="cb"></span></label><label><input type="checkbox" name="flash" id="n-flash"><span data-t="flash"></span></label><label><input type="checkbox" name="one" id="n-one"><span data-t="one"></span></label><label><input type="checkbox" name="count" id="n-count"><span data-t="count"></span></label><div class="num"><label for="n-stride" data-t="stride"></label><input id="n-stride" name="stride" inputmode="decimal"><span data-t="uCm"></span></div>
     <label id="vib-l"><input type="checkbox" name="vib" id="n-vib"><span data-t="vib"></span></label><p id="vib-p"><button type="button" class="second" id="v-l" data-t="vibL"></button> <button type="button" class="second" id="v-r" data-t="vibR"></button></p><p id="vib-n" class="hint" data-t="vibN"></p>
     <label for="n-look" data-t="look"></label><select id="n-look" name="look"><option value="" data-t="look0"></option><option value="light" data-t="look1"></option><option value="dark" data-t="look2"></option></select>
@@ -118,24 +120,24 @@
 <dialog id="d-tell" aria-labelledby="t-tell"><h2 id="t-tell" data-t="tell"></h2><p class="hint" data-t="tellP"></p>
   <form id="f-tell"><label class="sr" for="tell-q" data-t="tell"></label><textarea id="tell-q" rows="3"></textarea><div class="foot"><button type="submit" class="main" data-t="tellGo"></button><button type="button" class="second" id="tell-mic"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span data-t="speak"></span></button></div></form>
   <p id="tell-msg" class="msg" hidden></p><div id="tell-out" aria-live="polite"></div><details><summary data-t="howAI"></summary><p class="hint" id="ai-how"></p><p class="hint" id="ai-how2"></p></details><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
-<dialog id="d-doc" aria-labelledby="t-doc"><h2 id="t-doc" data-t="useDoc"></h2><p class="hint" data-t="docP"></p><label class="second filebtn"><span data-t="docPick"></span><input type="file" id="doc-file" accept=".pdf,.txt,.md,.json"></label><p class="hint" data-t="docTry"></p><div class="quick" id="doc-ex"></div><div id="doc-out" aria-live="polite"></div><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
+<dialog id="d-doc" aria-labelledby="t-doc"><h2 id="t-doc" data-t="useDoc"></h2><p class="hint" data-t="docP"></p><label class="second filebtn"><span data-t="docPick"></span><input type="file" id="doc-file" accept=".pdf,.txt,.md,.json"></label><p class="hint" data-t="docNext"></p><p class="hint" data-t="docTry"></p><div class="quick" id="doc-ex"></div><div id="doc-out" aria-live="polite"></div><div class="foot"><button type="button" class="link" data-close data-t="close"></button></div></dialog>
 <dialog id="d-share" aria-labelledby="t-share"><h2 id="t-share" data-t="share"></h2><p class="hint" data-t="shareP"></p><label for="share-t" class="sr" data-t="share"></label><textarea id="share-t" rows="4"></textarea><label id="share-l"><input type="checkbox" id="share-loc"><span data-t="shareLoc"></span></label><div class="foot"><a class="main" id="share-wa" target="_blank" rel="noopener">WhatsApp</a><a class="second" id="share-sms">SMS</a><button type="button" class="second" id="share-copy" data-t="copy"></button><button type="button" class="link" data-close data-t="close"></button></div><p id="share-m" class="msg" role="status"></p></dialog>
 
-<script src="config.js?v=57"></script>
+<script src="config.js?v=58"></script>
 <script src="vendor/leaflet.js"></script>
-<script src="logic.js?v=57"></script>
-<script src="walk.js?v=57"></script>
-<script src="streets.js?v=57"></script>
-<script src="health.js?v=57"></script>
-<script src="plan.js?v=57"></script>
-<script src="needs-model.js?v=57"></script>
-<script src="needs.js?v=57"></script>
-<script src="crop.js?v=57"></script><script src="names.js?v=57"></script><script src="places.js?v=57"></script>
-<script src="find.js?v=57"></script>
-<script src="listen-model.js?v=57"></script>
-<script src="understand.js?v=57"></script>
-<script src="ear.js?v=57"></script>
-<script src="words.js?v=57"></script>
-<script src="planner.js?v=57"></script>
+<script src="logic.js?v=58"></script>
+<script src="walk.js?v=58"></script>
+<script src="streets.js?v=58"></script>
+<script src="health.js?v=58"></script>
+<script src="plan.js?v=58"></script>
+<script src="needs-model.js?v=58"></script>
+<script src="needs.js?v=58"></script>
+<script src="crop.js?v=58"></script><script src="names.js?v=58"></script><script src="places.js?v=58"></script>
+<script src="find.js?v=58"></script>
+<script src="listen-model.js?v=58"></script>
+<script src="understand.js?v=58"></script>
+<script src="ear.js?v=58"></script>
+<script src="words.js?v=58"></script>
+<script src="planner.js?v=58"></script>
 </body>
 </html>

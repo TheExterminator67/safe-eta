@@ -43,6 +43,9 @@
     May: { tmin: 29, tmax: 40, rhmax: 70, rhmin: 30 }, Jul: { tmin: 32, tmax: 43, rhmax: 80, rhmin: 40 },
     Oct: { tmin: 26, tmax: 37, rhmax: 75, rhmin: 38 }, Dec: { tmin: 18, tmax: 26, rhmax: 78, rhmin: 48 }
   };
+  // months without their own figures sit between their neighbours; August is as hot as July, and September is closer to it
+  function between(a, b, f) { a = MONTHS[a]; b = MONTHS[b]; var o = {}; Object.keys(a).forEach(function (k) { o[k] = Math.round(a[k] + (b[k] - a[k]) * f); }); return o; }
+  var FILL = { Feb: between('Jan', 'Mar', .5), Apr: between('Mar', 'May', .5), Jun: between('May', 'Jul', .5), Aug: between('Jul', 'Oct', 0), Sep: between('Jul', 'Oct', .35), Nov: between('Oct', 'Dec', .5) };
   var MONTH_NAMES = { Jan: 'January', Mar: 'March', May: 'May', Jul: 'July', Oct: 'October', Dec: 'December' };
 
   var BANDS = [
@@ -100,7 +103,7 @@
     return { temp: temp, rh: rh, hi: hi, band: bandFor(hi), source: source || 'profile' };
   }
   function climate(hour, month) {
-    var m = MONTHS[month], d = Math.abs(hour - 15);
+    var m = MONTHS[month] || FILL[month], d = Math.abs(hour - 15);
     var bump = d <= 12 ? 0.5 * (1 + Math.cos(d / 12 * Math.PI)) : 0;
     return envFrom(m.tmin + (m.tmax - m.tmin) * bump, m.rhmax - (m.rhmax - m.rhmin) * bump, 'profile');
   }
